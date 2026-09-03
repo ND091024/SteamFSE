@@ -1,0 +1,20 @@
+# User-supplied boot video
+Splash.mp4
+
+# Generated launcher binary
+Launcher.exe
+
+# Installer / compiler logs
+*.log
+
+# Build output
+bin/
+obj/
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Editors
+.vscode/
+.idea/
