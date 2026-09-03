@@ -1,0 +1,249 @@
+﻿$ErrorActionPreference = "Stop"
+
+$PackageName = "SteamFSE.Home"
+$SourceRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
+$InstallRoot = Join-Path $env:LOCALAPPDATA "SteamFSE"
+$Log = Join-Path $SourceRoot "SteamFSE_Install.log"
+$CompileLog = Join-Path $SourceRoot "SteamFSE_Compile.log"
+
+function Log($Text) {
+    $line = ("[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Text)
+    $line | Tee-Object -FilePath $Log -Append
+}
+
+function Find-FrameworkReferenceRoot {
+    $roots = @()
+
+    if (${env:ProgramFiles(x86)}) {
+        $base = Join-Path ${env:ProgramFiles(x86)} "Reference Assemblies\Microsoft\Framework\.NETFramework"
+        if (Test-Path $base) {
+            $roots += Get-ChildItem $base -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '^v4\.' } |
+                Sort-Object { [version]($_.Name.TrimStart('v')) } -Descending |
+                Select-Object -ExpandProperty FullName
+        }
+    }
+
+    if ($env:ProgramFiles) {
+        $base = Join-Path $env:ProgramFiles "Reference Assemblies\Microsoft\Framework\.NETFramework"
+        if (Test-Path $base) {
+            $roots += Get-ChildItem $base -Directory -ErrorAction SilentlyContinue |
+                Where-Object { $_.Name -match '^v4\.' } |
+                Sort-Object { [version]($_.Name.TrimStart('v')) } -Descending |
+                Select-Object -ExpandProperty FullName
+        }
+    }
+
+    foreach ($r in $roots) {
+        if ((Test-Path (Join-Path $r "PresentationCore.dll")) -and
+            (Test-Path (Join-Path $r "PresentationFramework.dll")) -and
+            (Test-Path (Join-Path $r "WindowsBase.dll")) -and
+            (Test-Path (Join-Path $r "System.Xaml.dll"))) {
+            return $r
+        }
+    }
+
+    # Fallback: installed framework/WPF folders.
+    $fallbacks = @(
+        "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319",
+        "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319"
+    )
+
+    foreach ($f in $fallbacks) {
+        $wpf = Join-Path $f "WPF"
+        if ((Test-Path (Join-Path $wpf "PresentationCore.dll")) -and
+            (Test-Path (Join-Path $wpf "PresentationFramework.dll")) -and
+            (Test-Path (Join-Path $wpf "WindowsBase.dll"))) {
+            return $wpf
+        }
+    }
+
+    return $null
+}
+
+function Resolve-Reference($refRoot, $name) {
+    $p = Join-Path $refRoot $name
+    if (Test-Path $p) { return $p }
+
+    # System/System.Core may live in the framework root if refRoot is WPF.
+    $frameworkCandidates = @(
+        "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\$name",
+        "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\$name"
+    )
+    foreach ($c in $frameworkCandidates) {
+        if (Test-Path $c) { return $c }
+    }
+
+    return $null
+}
+
+try {
+    Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
+    Log "SteamFSE v0.2.2 PUBLIC installation started."
+
+    $os = Get-CimInstance Win32_OperatingSystem
+    $build = [int]$os.BuildNumber
+    Log ("Windows: {0} / Build {1}" -f $os.Caption, $build)
+    if ($build -lt 26100) {
+        throw "Windows 11 build 26100 (24H2) 이상이 필요합니다."
+    }
+
+    $devMode = (Get-ItemProperty `
+        -Path "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock" `
+        -Name AllowDevelopmentWithoutDevLicense `
+        -ErrorAction SilentlyContinue).AllowDevelopmentWithoutDevLicense
+
+    if ($devMode -ne 1) {
+        Write-Host ""
+        Write-Host "개발자 모드가 꺼져 있습니다." -ForegroundColor Yellow
+        Write-Host "설정 > 시스템 > 고급 > 개발자용에서 개발자 모드를 켠 뒤 다시 실행하세요." -ForegroundColor Yellow
+        throw "Developer Mode is required."
+    }
+
+    $cscCandidates = @(
+        "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe",
+        "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\csc.exe"
+    )
+    $csc = $cscCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $csc) {
+        throw ".NET Framework C# compiler(csc.exe)를 찾지 못했습니다."
+    }
+    Log ("Compiler: {0}" -f $csc)
+
+    $refRoot = Find-FrameworkReferenceRoot
+    if (-not $refRoot) {
+        throw "WPF Reference Assemblies를 찾지 못했습니다. .NET Framework 4.x 구성요소가 필요합니다."
+    }
+    Log ("Reference root: {0}" -f $refRoot)
+
+    $needed = @(
+        "System.dll",
+        "System.Core.dll",
+        "System.Xaml.dll",
+        "WindowsBase.dll",
+        "PresentationCore.dll",
+        "PresentationFramework.dll"
+    )
+
+    $refs = @()
+    foreach ($name in $needed) {
+        $resolved = Resolve-Reference $refRoot $name
+        if (-not $resolved) {
+            throw ("컴파일 참조 파일을 찾지 못했습니다: {0}" -f $name)
+        }
+        $refs += $resolved
+        Log ("Reference: {0}" -f $resolved)
+    }
+
+    $existing = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
+    if ($existing) {
+        Log ("Removing existing package: {0}" -f $existing.PackageFullName)
+        Remove-AppxPackage -Package $existing.PackageFullName -ErrorAction SilentlyContinue
+        Start-Sleep -Milliseconds 700
+    }
+
+    if (Test-Path $InstallRoot) {
+        Remove-Item $InstallRoot -Recurse -Force
+    }
+    New-Item -ItemType Directory -Path $InstallRoot | Out-Null
+
+    # Required files
+    foreach ($name in @(
+        "Launcher.cs",
+        "AppxManifest.xml",
+        "CustomCapability.SCCD",
+        "Splash.png"
+    )) {
+        Copy-Item (Join-Path $SourceRoot $name) $InstallRoot
+    }
+
+    # Optional user-supplied boot video.
+    # If Splash.mp4 is not present, SteamFSE simply uses Splash.png.
+    $optionalVideo = Join-Path $SourceRoot "Splash.mp4"
+    if (Test-Path $optionalVideo) {
+        Copy-Item $optionalVideo $InstallRoot
+        Log "Custom Splash.mp4 detected and installed."
+    } else {
+        Log "No Splash.mp4 found. Static Splash.png fallback will be used."
+    }
+
+    Copy-Item (Join-Path $SourceRoot "Assets") $InstallRoot -Recurse
+    Copy-Item (Join-Path $SourceRoot "Public") $InstallRoot -Recurse
+
+    $launcher = Join-Path $InstallRoot "Launcher.exe"
+    $source = Join-Path $InstallRoot "Launcher.cs"
+
+    $compileArgs = @(
+        "/nologo",
+        "/target:winexe",
+        "/platform:x64",
+        "/optimize+",
+        "/utf8output",
+        ("/out:{0}" -f $launcher)
+    )
+
+    foreach ($r in $refs) {
+        $compileArgs += ("/reference:{0}" -f $r)
+    }
+
+    $compileArgs += $source
+
+    Log "Compiling WPF launcher with absolute reference paths..."
+    Log ("Command: {0} {1}" -f $csc, ($compileArgs -join " "))
+
+    $compilerOutput = & $csc $compileArgs 2>&1
+    $compilerOutput | Out-File -FilePath $CompileLog -Encoding utf8
+    $compilerOutput | ForEach-Object { Log ("CSC: " + $_) }
+
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $launcher)) {
+        throw ("Launcher.exe 컴파일에 실패했습니다. 자세한 내용: {0}" -f $CompileLog)
+    }
+
+    Log ("Launcher compiled: {0} bytes" -f (Get-Item $launcher).Length)
+
+    # Quick executable sanity check.
+    try {
+        $asm = [System.Reflection.AssemblyName]::GetAssemblyName($launcher)
+        Log ("Launcher assembly: {0}, version {1}" -f $asm.Name, $asm.Version)
+    } catch {
+        throw ("생성된 Launcher.exe 검증 실패: {0}" -f $_.Exception.Message)
+    }
+
+    Log "Registering SteamFSE package..."
+    Add-AppxPackage -Register (Join-Path $InstallRoot "AppxManifest.xml") -ForceApplicationShutdown
+
+    Start-Sleep -Milliseconds 700
+    $pkg = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
+    if (-not $pkg) {
+        throw "패키지 등록 후 SteamFSE.Home을 찾지 못했습니다."
+    }
+
+    Log ("Registered: {0}" -f $pkg.PackageFullName)
+
+    Write-Host ""
+    Write-Host "=============================================" -ForegroundColor Green
+    Write-Host " Steam FSE v0.2.2 PUBLIC 설치 완료" -ForegroundColor Green
+    Write-Host "=============================================" -ForegroundColor Green
+    Write-Host ""
+    Write-Host "설정 > 게임 > Xbox 모드/전체 화면 환경"
+    Write-Host "홈 앱 > Steam FSE"
+    Write-Host "시작할 때 Xbox 모드로 진입 > 켬"
+    Write-Host ""
+    if (Test-Path (Join-Path $InstallRoot "Splash.mp4")) {
+        Write-Host "사용자 Splash.mp4 적용됨" -ForegroundColor Cyan
+    } else {
+        Write-Host "Splash.mp4 없음 → 기본 Splash.png 사용" -ForegroundColor Cyan
+    }
+    Write-Host "WPF 참조 DLL 절대경로 컴파일 방식 유지" -ForegroundColor Cyan
+    Write-Host "컴파일 로그: $CompileLog" -ForegroundColor DarkGray
+
+} catch {
+    Log ("ERROR: {0}" -f $_.Exception.Message)
+    Write-Host ""
+    Write-Host "설치 실패: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host ""
+    Write-Host "다음 두 파일을 보내주시면 정확한 실패 지점을 확인할 수 있습니다:" -ForegroundColor Yellow
+    Write-Host " - SteamFSE_Install.log"
+    Write-Host " - SteamFSE_Compile.log"
+    exit 1
+}

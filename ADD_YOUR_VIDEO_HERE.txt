@@ -1,0 +1,11 @@
+Optional custom boot video
+
+To bundle your own animation at install time:
+1. Put your own H.264/AAC MP4 in this folder.
+2. Rename it exactly to: Splash.mp4
+3. Run Install-SteamFSE.cmd
+
+Or install SteamFSE first, then run Set-SplashVideo.cmd and choose an MP4.
+
+No video is bundled with this public package.
+Without Splash.mp4, SteamFSE uses the included static Splash.png.
