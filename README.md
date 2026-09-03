@@ -79,7 +79,7 @@ A `Diagnose-SteamFSE.ps1` helper is also included.
 
 ## Acknowledgements
 
-SteamFSE was developed and tested by **playhooon**, with development assistance from ChatGPT by OpenAI.
+SteamFSE was developed and tested by **ND091024**, with development assistance from ChatGPT by OpenAI.
 
 ChatGPT was used to assist with implementation, debugging, documentation, and packaging. Final hardware testing, configuration decisions, and release validation were performed by the project author.
 
