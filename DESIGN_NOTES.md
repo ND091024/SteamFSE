@@ -1,11 +1,17 @@
-# SteamFSE v0.2.2 PUBLIC
+# SteamFSE v0.2.3
 
-Stable runtime baseline: v0.2.1 VIDEO FIX (X2 Mini Pro user-tested successfully).
+Stable runtime architecture validated on ONEXPLAYER X2 Mini Pro.
 
-Changes in v0.2.2:
-- Removed bundled Splash.mp4.
-- Splash.mp4 is now optional during installation.
-- Static Splash.png is the default fallback.
-- Added Set-SplashVideo.cmd / Remove-SplashVideo.cmd.
-- Added public-distribution README.md and MIT LICENSE.
-- Launcher.cs runtime logic intentionally unchanged from the successful v0.2.1 baseline.
+Runtime handoff:
+- cold-boot splash exists only during Steam startup
+- detect Steam window
+- fade splash
+- stop and close MediaElement
+- detach media handlers
+- close WPF window
+- shut down WPF Application/dispatcher
+- foreground Steam after UI cleanup
+- continue only in a headless EventWaitHandle/polling loop
+- secondary FSE/Home activation => request Steam Gamepad UI + foreground only
+- no WPF/media recreation during the session
+- runtime log available under `%LOCALAPPDATA%\SteamFSE`

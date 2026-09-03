@@ -79,7 +79,7 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.2 PUBLIC installation started."
+    Log "SteamFSE v0.2.3 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
@@ -222,7 +222,7 @@ try {
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host " Steam FSE v0.2.2 PUBLIC 설치 완료" -ForegroundColor Green
+    Write-Host " Steam FSE v0.2.3 PUBLIC 설치 완료" -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
     Write-Host "설정 > 게임 > Xbox 모드/전체 화면 환경"

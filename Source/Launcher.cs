@@ -8,84 +8,159 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 using Microsoft.Win32;
 
 namespace SteamFSE
 {
     internal static class Program
     {
-        private const string MutexName = "SteamFSE.Home.Mutex.v2";
-        private const string ActivateEventName = "SteamFSE.Home.Activate.v2";
+        private const string MutexName = "SteamFSE.Home.Mutex.v3";
+        private const string ActivateEventName = "SteamFSE.Home.Activate.v3";
+        private static readonly string RuntimeLog =
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                         "SteamFSE", "SteamFSE_Runtime.log");
 
         [STAThread]
         private static void Main()
         {
             bool createdNew = false;
+
             using (Mutex mutex = new Mutex(true, MutexName, out createdNew))
             {
                 if (!createdNew)
                 {
-                    try
-                    {
-                        using (EventWaitHandle existingEvent = EventWaitHandle.OpenExisting(ActivateEventName))
-                            existingEvent.Set();
-                    }
-                    catch { }
+                    SignalExistingInstance();
                     return;
                 }
 
-                using (EventWaitHandle activateEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName))
+                Directory.CreateDirectory(Path.GetDirectoryName(RuntimeLog));
+                Log("SteamFSE v0.2.3 process started.");
+
+                using (EventWaitHandle activateEvent =
+                    new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName))
                 {
-                    Application app = new Application();
-                    app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
-                    app.Run(new SteamHomeWindow(activateEvent));
+                    // Cold boot phase:
+                    // Show splash only while Steam is being prepared.
+                    IntPtr readySteamWindow = IntPtr.Zero;
+
+                    try
+                    {
+                        Application app = new Application();
+                        app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
+                        SteamSplashWindow splash = new SteamSplashWindow(delegate(IntPtr hWnd)
+                        {
+                            readySteamWindow = hWnd;
+                        });
+
+                        app.Run(splash);
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("Splash phase exception: " + ex);
+                    }
+
+                    // IMPORTANT:
+                    // At this point the WPF window, MediaElement, dispatcher UI, and media
+                    // playback have been completely destroyed. Keep only this lightweight
+                    // non-UI shell process alive for FSE persistence.
+                    Thread.Sleep(250);
+
+                    if (readySteamWindow != IntPtr.Zero)
+                    {
+                        SteamController.BringWindowForward(readySteamWindow);
+                    }
+                    else
+                    {
+                        SteamController.OpenGamepadUiAndFocus(3000);
+                    }
+
+                    Log("Entered headless shell persistence loop.");
+                    HeadlessShellLoop(activateEvent);
                 }
+            }
+        }
+
+        private static void SignalExistingInstance()
+        {
+            try
+            {
+                using (EventWaitHandle existingEvent = EventWaitHandle.OpenExisting(ActivateEventName))
+                {
+                    existingEvent.Set();
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static void HeadlessShellLoop(EventWaitHandle activateEvent)
+        {
+            DateTime lastRestartAttemptUtc = DateTime.MinValue;
+
+            while (true)
+            {
+                try
+                {
+                    // Game Bar / hardware Home activation.
+                    if (activateEvent.WaitOne(1000))
+                    {
+                        Log("Secondary FSE activation received.");
+                        SteamController.OpenGamepadUiAndFocus(3000);
+                        continue;
+                    }
+
+                    // FSE expects its home-shell process to stay alive.
+                    // If Steam was fully closed, bring it back without recreating WPF/media.
+                    if (!SteamController.IsSteamRunning() &&
+                        (DateTime.UtcNow - lastRestartAttemptUtc).TotalSeconds >= 3)
+                    {
+                        lastRestartAttemptUtc = DateTime.UtcNow;
+                        Log("Steam process not found; relaunching headlessly.");
+                        SteamController.LaunchSteamGamepad();
+                        SteamController.WaitForSteamAndFocus(15000);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log("Headless loop exception: " + ex.Message);
+                    Thread.Sleep(1000);
+                }
+            }
+        }
+
+        internal static void Log(string text)
+        {
+            try
+            {
+                File.AppendAllText(RuntimeLog,
+                    "[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "] " + text + Environment.NewLine);
+            }
+            catch
+            {
             }
         }
     }
 
-    internal sealed class SteamHomeWindow : Window
+    internal sealed class SteamSplashWindow : Window
     {
         private const int InitialHandshakeDelayMs = 650;
         private const int SteamReadyTimeoutMs = 45000;
-        private const int RelaunchDelayMs = 2500;
-        private const int FadeOutMs = 320;
+        private const int FadeOutMs = 260;
 
-        private readonly EventWaitHandle activateEvent;
-        private readonly Thread activateThread;
-        private readonly DispatcherTimer watchdogTimer;
-
+        private readonly Action<IntPtr> onSteamReady;
         private readonly Grid rootGrid;
         private readonly MediaElement media;
         private readonly Image fallbackImage;
         private readonly TextBlock statusText;
 
-        private volatile bool shuttingDown;
-        private bool launchInProgress;
+        private volatile bool closing;
         private bool mediaAvailable;
-        private DateTime lastLaunchAttemptUtc = DateTime.MinValue;
 
-        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
-
-        [StructLayout(LayoutKind.Sequential)]
-        private struct RECT
+        public SteamSplashWindow(Action<IntPtr> steamReadyCallback)
         {
-            public int Left, Top, Right, Bottom;
-        }
-
-        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
-        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
-        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
-        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
-        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
-        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
-        private const int SW_RESTORE = 9;
-
-        public SteamHomeWindow(EventWaitHandle activationEvent)
-        {
-            activateEvent = activationEvent;
+            onSteamReady = steamReadyCallback;
 
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -138,46 +213,28 @@ namespace SteamFSE
 
             Loaded += OnLoaded;
             Closing += OnClosing;
-
-            activateThread = new Thread(ActivationLoop)
-            {
-                IsBackground = true,
-                Name = "SteamFSE-Activation"
-            };
-
-            watchdogTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(2)
-            };
-            watchdogTimer.Tick += WatchdogTick;
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            Program.Log("Splash window loaded.");
             PrepareSplash();
-            activateThread.Start();
-            watchdogTimer.Start();
 
-            ThreadPool.QueueUserWorkItem(_ =>
+            ThreadPool.QueueUserWorkItem(delegate
             {
                 Thread.Sleep(InitialHandshakeDelayMs);
-                RequestSteamGamepadUi();
+                ColdLaunchWorker();
             });
         }
 
         private void OnClosing(object sender, System.ComponentModel.CancelEventArgs e)
         {
-            shuttingDown = true;
-            try { activateEvent.Set(); } catch { }
-            try { watchdogTimer.Stop(); } catch { }
-            try { media.Stop(); } catch { }
+            closing = true;
+            DestroyMedia();
         }
 
         private void PrepareSplash()
         {
-            Opacity = 1.0;
-            statusText.Text = "";
-
             string baseDir = AppDomain.CurrentDomain.BaseDirectory;
             string videoPath = Path.Combine(baseDir, "Splash.mp4");
             string imagePath = Path.Combine(baseDir, "Splash.png");
@@ -188,7 +245,9 @@ namespace SteamFSE
                 {
                     fallbackImage.Source = new BitmapImage(new Uri(imagePath, UriKind.Absolute));
                 }
-                catch { }
+                catch
+                {
+                }
             }
 
             if (File.Exists(videoPath))
@@ -200,14 +259,19 @@ namespace SteamFSE
                     media.Visibility = Visibility.Visible;
                     fallbackImage.Visibility = Visibility.Collapsed;
                     media.Play();
+                    Program.Log("Custom Splash.mp4 playback requested.");
                     return;
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Program.Log("Video setup failed: " + ex.Message);
+                }
             }
 
             mediaAvailable = false;
             media.Visibility = Visibility.Collapsed;
             fallbackImage.Visibility = Visibility.Visible;
+            Program.Log("Using static Splash.png.");
         }
 
         private void MediaOpened(object sender, RoutedEventArgs e)
@@ -215,99 +279,99 @@ namespace SteamFSE
             mediaAvailable = true;
             fallbackImage.Visibility = Visibility.Collapsed;
             media.Visibility = Visibility.Visible;
-            media.Play();
+
+            try { media.Play(); } catch { }
+            Program.Log("Splash video opened.");
         }
 
         private void MediaEnded(object sender, RoutedEventArgs e)
         {
-            if (shuttingDown) return;
+            if (closing) return;
+
             try
             {
                 media.Position = TimeSpan.Zero;
                 media.Play();
             }
-            catch { }
+            catch
+            {
+            }
         }
 
         private void MediaFailed(object sender, ExceptionRoutedEventArgs e)
         {
             mediaAvailable = false;
+            try { media.Stop(); } catch { }
+
             media.Visibility = Visibility.Collapsed;
             fallbackImage.Visibility = Visibility.Visible;
+            Program.Log("Splash video failed; switched to static image.");
         }
 
-        private void ActivationLoop()
+        private void ColdLaunchWorker()
         {
-            while (!shuttingDown)
+            try
             {
-                try
-                {
-                    activateEvent.WaitOne();
-                    if (shuttingDown) return;
+                string steamExe = SteamController.FindSteamExe();
 
-                    Dispatcher.BeginInvoke(new Action(() =>
+                if (String.IsNullOrEmpty(steamExe) || !File.Exists(steamExe))
+                {
+                    ShowError("Steam을 찾을 수 없습니다. Steam 설치/로그인을 확인하세요.");
+                    return;
+                }
+
+                if (SteamController.IsSteamRunning())
+                {
+                    SteamController.RequestGamepadUi();
+                }
+                else
+                {
+                    SteamController.LaunchSteamGamepad();
+                }
+
+                DateTime deadline = DateTime.UtcNow.AddMilliseconds(SteamReadyTimeoutMs);
+
+                while (DateTime.UtcNow < deadline && !closing)
+                {
+                    IntPtr steamWindow = SteamController.FindBestSteamWindow();
+
+                    if (steamWindow != IntPtr.Zero)
                     {
-                        ShowSplash();
+                        Program.Log("Steam window detected; destroying splash UI before focus handoff.");
+
+                        Dispatcher.BeginInvoke(new Action(delegate
+                        {
+                            FadeDestroyAndExit(steamWindow);
+                        }));
+                        return;
+                    }
+
+                    Thread.Sleep(160);
+                }
+
+                if (SteamController.IsSteamRunning())
+                {
+                    Program.Log("Steam running but large window detection timed out; ending splash safely.");
+                    Dispatcher.BeginInvoke(new Action(delegate
+                    {
+                        FadeDestroyAndExit(IntPtr.Zero);
                     }));
-
-                    ThreadPool.QueueUserWorkItem(_ => RequestSteamGamepadUi());
                 }
-                catch
+                else
                 {
-                    Thread.Sleep(250);
+                    ShowError("Steam 실행에 실패했습니다. Win+F11로 데스크톱에서 Steam 상태를 확인하세요.");
                 }
             }
-        }
-
-        private void WatchdogTick(object sender, EventArgs e)
-        {
-            if (launchInProgress) return;
-
-            if (!IsSteamRunning() &&
-                (DateTime.UtcNow - lastLaunchAttemptUtc).TotalMilliseconds >= RelaunchDelayMs)
+            catch (Exception ex)
             {
-                ShowSplash();
-                ThreadPool.QueueUserWorkItem(_ => RequestSteamGamepadUi());
+                ShowError("SteamFSE 오류: " + ex.Message);
+                Program.Log("Cold launch exception: " + ex);
             }
         }
 
-        private void ShowSplash()
+        private void FadeDestroyAndExit(IntPtr steamWindow)
         {
-            if (!Dispatcher.CheckAccess())
-            {
-                Dispatcher.BeginInvoke(new Action(ShowSplash));
-                return;
-            }
-
-            Opacity = 1.0;
-            Topmost = true;
-            statusText.Text = "";
-            Show();
-            WindowState = WindowState.Maximized;
-            Activate();
-
-            if (mediaAvailable)
-            {
-                try
-                {
-                    media.Position = TimeSpan.Zero;
-                    media.Play();
-                }
-                catch { }
-            }
-            else
-            {
-                PrepareSplash();
-            }
-        }
-
-        private void HideSplashWithFade()
-        {
-            if (!Dispatcher.CheckAccess())
-            {
-                Dispatcher.BeginInvoke(new Action(HideSplashWithFade));
-                return;
-            }
+            if (closing) return;
 
             DoubleAnimation fade = new DoubleAnimation
             {
@@ -317,110 +381,193 @@ namespace SteamFSE
                 FillBehavior = FillBehavior.Stop
             };
 
-            fade.Completed += (s, e) =>
+            fade.Completed += delegate
             {
-                try { media.Pause(); } catch { }
-                Opacity = 1.0;
-                Topmost = false;
-                Hide();
+                try
+                {
+                    onSteamReady(steamWindow);
+                }
+                catch
+                {
+                }
+
+                // Critical v0.2.3 change:
+                // do not Hide() and keep WPF/MediaElement alive.
+                // Destroy everything before Steam receives foreground/controller focus.
+                DestroyMedia();
+
+                closing = true;
+
+                try { Close(); } catch { }
+
+                try
+                {
+                    if (Application.Current != null)
+                        Application.Current.Shutdown();
+                }
+                catch
+                {
+                }
             };
 
             BeginAnimation(Window.OpacityProperty, fade);
         }
 
-        private void RequestSteamGamepadUi()
+        private void DestroyMedia()
         {
-            lock (this)
-            {
-                if (launchInProgress) return;
-                launchInProgress = true;
-            }
+            try { media.Stop(); } catch { }
+            try { media.Close(); } catch { }
 
             try
             {
-                lastLaunchAttemptUtc = DateTime.UtcNow;
-
-                string steamExe = FindSteamExe();
-                if (String.IsNullOrEmpty(steamExe) || !File.Exists(steamExe))
-                {
-                    ShowError("Steam을 찾을 수 없습니다. Steam 설치/로그인을 확인하세요.");
-                    return;
-                }
-
-                if (IsSteamRunning())
-                    StartShellUri("steam://open/gamepadui");
-                else
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = steamExe,
-                        Arguments = "-gamepadui",
-                        WorkingDirectory = Path.GetDirectoryName(steamExe),
-                        UseShellExecute = true
-                    });
-
-                DateTime deadline = DateTime.UtcNow.AddMilliseconds(SteamReadyTimeoutMs);
-
-                while (DateTime.UtcNow < deadline && !shuttingDown)
-                {
-                    IntPtr steamWindow = FindBestSteamWindow();
-                    if (steamWindow != IntPtr.Zero)
-                    {
-                        BringWindowForward(steamWindow);
-                        HideSplashWithFade();
-                        return;
-                    }
-
-                    Thread.Sleep(160);
-                }
-
-                if (IsSteamRunning())
-                    HideSplashWithFade();
-                else
-                    ShowError("Steam 실행에 실패했습니다. Win+F11로 데스크톱에서 Steam 상태를 확인하세요.");
-            }
-            catch (Exception ex)
-            {
-                ShowError("SteamFSE 오류: " + ex.Message);
-            }
-            finally
-            {
-                lock (this) launchInProgress = false;
-            }
-        }
-
-        private void StartShellUri(string uri)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo { FileName = uri, UseShellExecute = true });
+                media.Source = null;
+                media.MediaOpened -= MediaOpened;
+                media.MediaEnded -= MediaEnded;
+                media.MediaFailed -= MediaFailed;
             }
             catch
             {
-                string steamExe = FindSteamExe();
-                if (!String.IsNullOrEmpty(steamExe) && File.Exists(steamExe))
+            }
+
+            try
+            {
+                fallbackImage.Source = null;
+            }
+            catch
+            {
+            }
+
+            Program.Log("Splash media/UI resources released.");
+        }
+
+        private void ShowError(string message)
+        {
+            if (!Dispatcher.CheckAccess())
+            {
+                Dispatcher.BeginInvoke(new Action(delegate { ShowError(message); }));
+                return;
+            }
+
+            statusText.Text = message;
+            statusText.Foreground = new SolidColorBrush(Color.FromRgb(240, 190, 190));
+        }
+    }
+
+    internal static class SteamController
+    {
+        private delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct RECT
+        {
+            public int Left, Top, Right, Bottom;
+        }
+
+        [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowsProc lpEnumFunc, IntPtr lParam);
+        [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+        [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hWnd);
+        [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+        [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hWnd);
+
+        private const int SW_RESTORE = 9;
+
+        public static bool IsSteamRunning()
+        {
+            try { return Process.GetProcessesByName("steam").Length > 0; }
+            catch { return false; }
+        }
+
+        public static void LaunchSteamGamepad()
+        {
+            string steamExe = FindSteamExe();
+            if (String.IsNullOrEmpty(steamExe) || !File.Exists(steamExe))
+                return;
+
+            try
+            {
+                Process.Start(new ProcessStartInfo
                 {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = steamExe,
-                        Arguments = "-gamepadui",
-                        WorkingDirectory = Path.GetDirectoryName(steamExe),
-                        UseShellExecute = true
-                    });
-                }
+                    FileName = steamExe,
+                    Arguments = "-gamepadui",
+                    WorkingDirectory = Path.GetDirectoryName(steamExe),
+                    UseShellExecute = true
+                });
+
+                Program.Log("Steam launched with -gamepadui.");
+            }
+            catch (Exception ex)
+            {
+                Program.Log("Steam launch failed: " + ex.Message);
             }
         }
 
-        private void BringWindowForward(IntPtr hWnd)
+        public static void RequestGamepadUi()
         {
             try
             {
-                if (IsIconic(hWnd)) ShowWindow(hWnd, SW_RESTORE);
-                SetForegroundWindow(hWnd);
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "steam://open/gamepadui",
+                    UseShellExecute = true
+                });
+
+                Program.Log("steam://open/gamepadui requested.");
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Program.Log("Gamepad URI request failed: " + ex.Message);
+                LaunchSteamGamepad();
+            }
         }
 
-        private IntPtr FindBestSteamWindow()
+        public static void OpenGamepadUiAndFocus(int timeoutMs)
+        {
+            if (IsSteamRunning())
+                RequestGamepadUi();
+            else
+                LaunchSteamGamepad();
+
+            WaitForSteamAndFocus(timeoutMs);
+        }
+
+        public static void WaitForSteamAndFocus(int timeoutMs)
+        {
+            DateTime deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
+
+            while (DateTime.UtcNow < deadline)
+            {
+                IntPtr hWnd = FindBestSteamWindow();
+
+                if (hWnd != IntPtr.Zero)
+                {
+                    BringWindowForward(hWnd);
+                    Program.Log("Steam window foreground requested.");
+                    return;
+                }
+
+                Thread.Sleep(100);
+            }
+        }
+
+        public static void BringWindowForward(IntPtr hWnd)
+        {
+            if (hWnd == IntPtr.Zero) return;
+
+            try
+            {
+                if (IsIconic(hWnd))
+                    ShowWindow(hWnd, SW_RESTORE);
+
+                SetForegroundWindow(hWnd);
+            }
+            catch
+            {
+            }
+        }
+
+        public static IntPtr FindBestSteamWindow()
         {
             IntPtr best = IntPtr.Zero;
             long bestArea = 0;
@@ -429,7 +576,7 @@ namespace SteamFSE
             double sh = SystemParameters.PrimaryScreenHeight;
             long minArea = (long)(sw * sh * 0.35);
 
-            EnumWindows((hWnd, lParam) =>
+            EnumWindowsProc callback = delegate(IntPtr hWnd, IntPtr lParam)
             {
                 try
                 {
@@ -441,10 +588,13 @@ namespace SteamFSE
 
                     Process p = Process.GetProcessById((int)pid);
                     string name = p.ProcessName.ToLowerInvariant();
-                    if (name != "steam" && name != "steamwebhelper") return true;
+
+                    if (name != "steam" && name != "steamwebhelper")
+                        return true;
 
                     RECT r;
-                    if (!GetWindowRect(hWnd, out r)) return true;
+                    if (!GetWindowRect(hWnd, out r))
+                        return true;
 
                     long width = Math.Max(0, r.Right - r.Left);
                     long height = Math.Max(0, r.Bottom - r.Top);
@@ -456,20 +606,18 @@ namespace SteamFSE
                         best = hWnd;
                     }
                 }
-                catch { }
-                return true;
-            }, IntPtr.Zero);
+                catch
+                {
+                }
 
+                return true;
+            };
+
+            EnumWindows(callback, IntPtr.Zero);
             return best;
         }
 
-        private bool IsSteamRunning()
-        {
-            try { return Process.GetProcessesByName("steam").Length > 0; }
-            catch { return false; }
-        }
-
-        private string FindSteamExe()
+        public static string FindSteamExe()
         {
             string value;
 
@@ -501,7 +649,7 @@ namespace SteamFSE
             return null;
         }
 
-        private string ReadRegistryString(RegistryKey root, string subKey, string valueName)
+        private static string ReadRegistryString(RegistryKey root, string subKey, string valueName)
         {
             try
             {
@@ -515,32 +663,19 @@ namespace SteamFSE
             catch { return null; }
         }
 
-        private string NormalizeSteamExe(string value)
+        private static string NormalizeSteamExe(string value)
         {
             if (String.IsNullOrEmpty(value)) return null;
             value = value.Replace('/', '\\').Trim().Trim('"');
             return File.Exists(value) ? value : null;
         }
 
-        private string CombineSteamPath(string value)
+        private static string CombineSteamPath(string value)
         {
             if (String.IsNullOrEmpty(value)) return null;
             value = value.Replace('/', '\\').Trim().Trim('"');
             string candidate = Path.Combine(value, "steam.exe");
             return File.Exists(candidate) ? candidate : null;
-        }
-
-        private void ShowError(string message)
-        {
-            if (!Dispatcher.CheckAccess())
-            {
-                Dispatcher.BeginInvoke(new Action(() => ShowError(message)));
-                return;
-            }
-
-            ShowSplash();
-            statusText.Text = message;
-            statusText.Foreground = new SolidColorBrush(Color.FromRgb(240, 190, 190));
         }
     }
 }

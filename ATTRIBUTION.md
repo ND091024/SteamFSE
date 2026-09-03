@@ -10,3 +10,5 @@ ONEXPLAYER is a trademark of its respective owner.
 
 No Steam Deck boot video is bundled in the public package.
 Users are responsible for rights to any custom media they add as `Splash.mp4`.
+
+SteamFSE was developed and tested by ND091024, with development assistance from ChatGPT by OpenAI.
