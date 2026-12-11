@@ -1,7 +1,9 @@
-﻿$Target = Join-Path (Join-Path $env:LOCALAPPDATA "SteamFSE") "Splash.mp4"
-if (Test-Path $Target) {
-    Remove-Item $Target -Force
-    Write-Host "사용자 Splash.mp4를 제거했습니다. 다음 실행부터 기본 Splash.png를 사용합니다." -ForegroundColor Green
+﻿$ErrorActionPreference = "Stop"
+$InstallRoot = Join-Path $env:LOCALAPPDATA "SteamFSE"
+$Frames = Join-Path $InstallRoot "Frames"
+if (Test-Path -LiteralPath $Frames) {
+    Remove-Item -LiteralPath $Frames -Recurse -Force
+    Write-Host "사용자 부팅 미디어를 제거했습니다. 다음 시작부터 텍스트만 표시합니다." -ForegroundColor Green
 } else {
-    Write-Host "설치된 사용자 Splash.mp4가 없습니다."
+    Write-Host "등록된 사용자 부팅 미디어가 없습니다."
 }

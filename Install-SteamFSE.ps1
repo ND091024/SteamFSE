@@ -79,7 +79,7 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.3 PUBLIC installation started."
+    Log "SteamFSE v0.2.5 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
@@ -119,6 +119,8 @@ try {
     $needed = @(
         "System.dll",
         "System.Core.dll",
+        "System.Drawing.dll",
+        "System.Windows.Forms.dll",
         "System.Xaml.dll",
         "WindowsBase.dll",
         "PresentationCore.dll",
@@ -135,79 +137,92 @@ try {
         Log ("Reference: {0}" -f $resolved)
     }
 
-    $existing = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
-    if ($existing) {
-        Log ("Removing existing package: {0}" -f $existing.PackageFullName)
-        Remove-AppxPackage -Package $existing.PackageFullName -ErrorAction SilentlyContinue
-        Start-Sleep -Milliseconds 700
-    }
-
-    if (Test-Path $InstallRoot) {
-        Remove-Item $InstallRoot -Recurse -Force
-    }
+    $FinalInstallRoot = $InstallRoot
+    $BuildRoot = Join-Path $env:LOCALAPPDATA ("SteamFSE.Build." + [Guid]::NewGuid().ToString("N"))
+    $InstallRoot = $BuildRoot
     New-Item -ItemType Directory -Path $InstallRoot | Out-Null
+    Log "Precompiling both executables before changing the installed package."
 
     # Required files
     foreach ($name in @(
         "Launcher.cs",
+        "BootSplash.cs",
+        "BootstrapVisibility.cs",
         "AppxManifest.xml",
-        "CustomCapability.SCCD",
-        "Splash.png"
+        "CustomCapability.SCCD"
     )) {
         Copy-Item (Join-Path $SourceRoot $name) $InstallRoot
     }
 
-    # Optional user-supplied boot video.
-    # If Splash.mp4 is not present, SteamFSE simply uses Splash.png.
-    $optionalVideo = Join-Path $SourceRoot "Splash.mp4"
-    if (Test-Path $optionalVideo) {
-        Copy-Item $optionalVideo $InstallRoot
-        Log "Custom Splash.mp4 detected and installed."
-    } else {
-        Log "No Splash.mp4 found. Static Splash.png fallback will be used."
-    }
-
+    # No boot media is needed or copied during installation.
     Copy-Item (Join-Path $SourceRoot "Assets") $InstallRoot -Recurse
     Copy-Item (Join-Path $SourceRoot "Public") $InstallRoot -Recurse
 
     $launcher = Join-Path $InstallRoot "Launcher.exe"
-    $source = Join-Path $InstallRoot "Launcher.cs"
+    $launcherSource = Join-Path $InstallRoot "Launcher.cs"
+    $bootSplash = Join-Path $InstallRoot "BootSplash.exe"
+    $bootSplashSource = Join-Path $InstallRoot "BootSplash.cs"
 
-    $compileArgs = @(
-        "/nologo",
-        "/target:winexe",
-        "/platform:x64",
-        "/optimize+",
-        "/utf8output",
-        ("/out:{0}" -f $launcher)
-    )
+    function Compile-SteamFSEExecutable($source, $output, $label) {
+        $compilerArgs = @(
+            "/nologo",
+            "/target:winexe",
+            "/platform:x64",
+            "/optimize+",
+            "/utf8output",
+            ("/out:{0}" -f $output)
+        )
 
-    foreach ($r in $refs) {
-        $compileArgs += ("/reference:{0}" -f $r)
+        foreach ($r in $refs) {
+            $compilerArgs += ("/reference:{0}" -f $r)
+        }
+
+        $compilerArgs += $source
+        $compilerArgs += (Join-Path $InstallRoot "BootstrapVisibility.cs")
+
+        Log ("Compiling {0}..." -f $label)
+        Log ("Command: {0} {1}" -f $csc, ($compilerArgs -join " "))
+
+        $outputLines = & $csc @compilerArgs 2>&1
+        $outputLines | Out-File -FilePath $CompileLog -Encoding utf8 -Append
+        $outputLines | ForEach-Object { Log ("CSC[{0}]: {1}" -f $label, $_) }
+
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) {
+            throw ("{0} 컴파일에 실패했습니다. 자세한 내용: {1}" -f $label, $CompileLog)
+        }
+
+        Log ("{0} compiled: {1} bytes" -f $label, (Get-Item $output).Length)
+
+        try {
+            $asm = [System.Reflection.AssemblyName]::GetAssemblyName($output)
+            Log ("{0} assembly: {1}, version {2}" -f $label, $asm.Name, $asm.Version)
+        } catch {
+            throw ("{0} 검증 실패: {1}" -f $label, $_.Exception.Message)
+        }
     }
 
-    $compileArgs += $source
+    Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
 
-    Log "Compiling WPF launcher with absolute reference paths..."
-    Log ("Command: {0} {1}" -f $csc, ($compileArgs -join " "))
+    Compile-SteamFSEExecutable $launcherSource $launcher "Launcher.exe"
+    Compile-SteamFSEExecutable $bootSplashSource $bootSplash "BootSplash.exe"
 
-    $compilerOutput = & $csc $compileArgs 2>&1
-    $compilerOutput | Out-File -FilePath $CompileLog -Encoding utf8
-    $compilerOutput | ForEach-Object { Log ("CSC: " + $_) }
-
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $launcher)) {
-        throw ("Launcher.exe 컴파일에 실패했습니다. 자세한 내용: {0}" -f $CompileLog)
+    # Both compilations and assembly checks have passed. Only now touch the installed package.
+    $existing = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
+    if ($existing) {
+        Log ("Removing existing package: {0}" -f $existing.PackageFullName)
+        Remove-AppxPackage -Package $existing.PackageFullName -ErrorAction Stop
+        Start-Sleep -Milliseconds 700
     }
-
-    Log ("Launcher compiled: {0} bytes" -f (Get-Item $launcher).Length)
-
-    # Quick executable sanity check.
-    try {
-        $asm = [System.Reflection.AssemblyName]::GetAssemblyName($launcher)
-        Log ("Launcher assembly: {0}, version {1}" -f $asm.Name, $asm.Version)
-    } catch {
-        throw ("생성된 Launcher.exe 검증 실패: {0}" -f $_.Exception.Message)
+    $InstallRoot = $FinalInstallRoot
+    $journal = Join-Path $InstallRoot "SteamFSE_BootstrapVisibility.tsv"
+    if (Test-Path -LiteralPath $journal) {
+        Copy-Item -LiteralPath $journal -Destination $BuildRoot -Force
     }
+    if (Test-Path -LiteralPath $InstallRoot) {
+        Remove-Item -LiteralPath $InstallRoot -Recurse -Force
+    }
+    Move-Item -LiteralPath $BuildRoot -Destination $InstallRoot
+    $BuildRoot = $null
 
     Log "Registering SteamFSE package..."
     Add-AppxPackage -Register (Join-Path $InstallRoot "AppxManifest.xml") -ForceApplicationShutdown
@@ -222,22 +237,21 @@ try {
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host " Steam FSE v0.2.3 PUBLIC 설치 완료" -ForegroundColor Green
+    Write-Host " Steam FSE v0.2.5 PUBLIC 설치 완료" -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
     Write-Host "설정 > 게임 > Xbox 모드/전체 화면 환경"
     Write-Host "홈 앱 > Steam FSE"
     Write-Host "시작할 때 Xbox 모드로 진입 > 켬"
     Write-Host ""
-    if (Test-Path (Join-Path $InstallRoot "Splash.mp4")) {
-        Write-Host "사용자 Splash.mp4 적용됨" -ForegroundColor Cyan
-    } else {
-        Write-Host "Splash.mp4 없음 → 기본 Splash.png 사용" -ForegroundColor Cyan
-    }
-    Write-Host "WPF 참조 DLL 절대경로 컴파일 방식 유지" -ForegroundColor Cyan
+    Write-Host "기본 모드: 미디어 없이 시작 상태만 표시합니다." -ForegroundColor Cyan
+    Write-Host "선택: 설치 후 Set-SplashVideo.cmd에서 사용자 MP4를 추가할 수 있습니다." -ForegroundColor Cyan
     Write-Host "컴파일 로그: $CompileLog" -ForegroundColor DarkGray
 
 } catch {
+    if ($BuildRoot -and (Test-Path -LiteralPath $BuildRoot)) {
+        Remove-Item -LiteralPath $BuildRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
     Log ("ERROR: {0}" -f $_.Exception.Message)
     Write-Host ""
     Write-Host "설치 실패: $($_.Exception.Message)" -ForegroundColor Red

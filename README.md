@@ -1,174 +1,48 @@
 # SteamFSE
 
-A lightweight Windows 11 Full Screen Experience (FSE / Xbox Mode) home launcher that starts Steam directly in Big Picture / Gamepad UI.
+A lightweight Windows 11 Full Screen Experience (FSE / Xbox Mode) home launcher that starts Steam in Big Picture and then stays out of the way.
 
-SteamFSE is designed for Windows gaming handhelds where you want Steam to feel like the native console interface without displaying an additional launcher UI between Windows FSE and Steam.
+**v0.2.5** · [Download the public ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.5_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.5_PUBLIC_SHA256.txt) · [Release notes](RELEASE_NOTES_v0.2.5.md) · [한국어](README_KO.md)
 
-**Visible boot flow**
+## What's new
 
-`Windows → Full Screen Experience → Splash / Custom Video → Steam Big Picture`
-
-## Features
-
-- Registers as a selectable Windows 11 Full Screen Experience home app
-- Launches Steam directly in Big Picture / Gamepad UI
-- Fully releases the startup splash/media UI after Steam becomes ready
-- Continues as a lightweight headless FSE home-shell bridge
-- Improved Steam foreground and focus handling
-- Improved Full Screen Experience / Home activation behavior
-- Home activation returns directly to Steam Gamepad UI without recreating the startup splash
-- Optional user-supplied custom boot video
-- Static splash image fallback
-- Automatic video looping while Steam is loading
-- Smooth fade transition into Steam Big Picture
-- Installation, uninstall, diagnostics, and splash-management helpers included
-- Runtime logging for troubleshooting
-
-## Tested
-
-SteamFSE v0.2.3 has been successfully tested on:
-
-- **ONEXPLAYER X2 Mini Pro**
-- Windows 11 Full Screen Experience / Xbox Mode
-
-Verified functionality includes:
-
-- Startup into Steam Big Picture
-- Static and custom video splash handling
-- Controller input
-- Full Screen Experience / Home button behavior
-- Returning to Steam Gamepad UI
-- Extended use after startup
-
-Other Windows 11 gaming handhelds with compatible Full Screen Experience support may also work, but have not yet been personally verified.
+- Text-only startup by default. No boot video, splash image, frames, or audio are bundled.
+- An optional user-supplied animation is preloaded and loops until a stable Big Picture window is detected.
+- Steam startup-window handling and the handoff to Big Picture have been refined. A short appearance of the Steam update window is still possible.
+- After handoff, the launcher remains as a lightweight headless FSE home bridge. Home activation does not replay startup media, and the launcher does not intercept controller or keyboard input globally.
 
 ## Requirements
 
-- Windows 11 24H2 or later
-- Windows build 26100 or newer
-- Windows Full Screen Experience / Xbox Mode available on the device
-- Steam installed and signed in at least once
-- Windows Developer Mode enabled during installation
-- x64 Windows
+- x64 Windows 11, build 26100 (24H2) or later, with Xbox Mode / Full Screen Experience available on the device.
+- Steam installed and signed in at least once.
+- Windows Developer Mode enabled for installation.
 
-## Installation
+Earlier builds were tested on the ONEXPLAYER X2 Mini Pro. Results can vary across devices and Windows builds.
 
-1. Download the latest release ZIP from the **Releases** page.
-2. Extract the ZIP completely.
-3. Enable **Developer Mode** in Windows Settings.
-4. Run:
+## Install or upgrade
 
-   `Install-SteamFSE.cmd`
+1. Extract the public ZIP into a new folder. Enable Developer Mode in Windows settings.
+2. Run `Install-SteamFSE.cmd` from the extracted folder and accept the elevation prompt.
+3. In **Settings → Gaming → Xbox Mode / Full Screen Experience**, select **Steam FSE** as the home app and enable startup into Xbox Mode.
+4. To avoid a parallel Steam launch, turn off **Run Steam when my computer starts** in Steam settings. Restart Windows.
 
-5. Open:
+The installer compiles and checks `Launcher.exe` and `BootSplash.exe` locally before replacing the existing package. An upgrade resets the custom boot media cache. If you use a custom clip, apply it again after installing.
 
-   `Settings → Gaming → Xbox Mode / Full Screen Experience`
+## Optional custom boot animation
 
-6. Set:
+1. Install FFmpeg separately and confirm `ffmpeg -version` works from Command Prompt.
+2. After installing SteamFSE, run `Set-SplashVideo.cmd` and choose an MP4 you have permission to use.
+3. Restart Windows. The first ~3.13 seconds are converted once to up to 75 frames at 23.976 fps, with loop audio if available. A shorter clip is not padded with still frames. FFmpeg is not needed during startup.
 
-   `Home app → Steam FSE`
+The custom clip loops while Steam starts. If startup takes at least 10 seconds, an animated **Starting Steam…** label is shown over the animation. Without a custom clip, the label is shown from the start and the status cover releases after about 45 seconds if Big Picture does not appear.
 
-7. Enable:
+Use `Remove-SplashVideo.cmd` to return to text-only startup.
 
-   `Enter Xbox Mode at startup`
+## Recovery and uninstall
 
-8. In Steam, disable:
-
-   `Run Steam when my computer starts`
-
-9. Reboot.
-
-> If you are currently using another FSE launcher, keep it installed until SteamFSE has been successfully tested on your device.
-
-## Custom Boot Animation
-
-SteamFSE does **not** bundle any Steam Deck startup video.
-
-### Option A — Before installation
-
-Place your own MP4 next to the installer and rename it exactly:
-
-`Splash.mp4`
-
-Then run:
-
-`Install-SteamFSE.cmd`
-
-### Option B — After installation
-
-Run:
-
-`Set-SplashVideo.cmd`
-
-and select your MP4.
-
-To remove the custom video and return to the included static image, run:
-
-`Remove-SplashVideo.cmd`
-
-### Recommended video format
-
-- MP4 container
-- H.264 video
-- AAC audio
-- Short startup animation recommended
-
-The video loops while Steam loads. When Steam Big Picture is detected, SteamFSE brings Steam to the foreground and fades the splash away.
-
-## Static Splash
-
-If no `Splash.mp4` exists, or media playback fails, SteamFSE automatically uses the included:
-
-`Splash.png`
-
-## How It Works
-
-SteamFSE registers itself as a Windows Gaming Full Screen Experience home application.
-
-When Windows activates SteamFSE:
-
-1. SteamFSE displays the static splash or user-provided boot video.
-2. Steam is started with Gamepad / Big Picture UI.
-3. SteamFSE waits for the Steam interface to become ready.
-4. The startup media UI is fully released.
-5. Steam is brought to the foreground.
-6. SteamFSE continues only as a lightweight headless FSE home-shell bridge.
-
-If the FSE Home action is triggered again, SteamFSE requests the existing Steam instance to return to Gamepad UI without recreating the startup splash.
-
-## Troubleshooting
-
-Installer logs:
-
-- `SteamFSE_Install.log`
-- `SteamFSE_Compile.log`
-
-Runtime log:
-
-`%LOCALAPPDATA%\SteamFSE\SteamFSE_Runtime.log`
-
-A diagnostic helper is also included:
-
-`Diagnose-SteamFSE.ps1`
-
-## Upgrade
-
-Existing SteamFSE users can:
-
-1. Download the latest PUBLIC ZIP.
-2. Extract it completely.
-3. Run `Install-SteamFSE.cmd`.
-
-The installer replaces the previous SteamFSE package.
-
-## Uninstall
-
-Before uninstalling SteamFSE:
-
-1. Change the Windows FSE home app back to Xbox or another launcher.
-2. Run:
-
-   `Uninstall-SteamFSE.cmd`
+- To reveal a Steam startup/update window, press **Esc** while the cover has focus or run `Show-Steam-Startup.cmd`.
+- Use `Diagnose-SteamFSE.ps1` to collect diagnostics. Installation logs are written next to the installer. Runtime logs are under `%LOCALAPPDATA%\SteamFSE`.
+- Before uninstalling, change the Xbox Mode/FSE home app back to Xbox or another launcher, then run `Uninstall-SteamFSE.cmd`.
 
 ## License
 
@@ -180,7 +54,7 @@ See `LICENSE` for details.
 
 SteamFSE was developed and tested by **ND091024**, with development assistance from ChatGPT by OpenAI.
 
-ChatGPT was used to assist with implementation, debugging, documentation, and packaging. Final hardware testing, configuration decisions, and release validation were performed by the project author.
+ChatGPT was used to assist with implementation, debugging, documentation, and packaging. Hardware testing of earlier builds and configuration decisions were performed by the project author.
 
 ## Disclaimer
 
@@ -226,6 +100,6 @@ Please do not contact Valve, Microsoft, or ONEXPLAYER for support regarding Stea
 
 SteamFSE does **not** distribute or include Steam Deck startup animations or other copyrighted Valve video content.
 
-The optional `Splash.mp4` feature is provided only so users can supply their own media.
+No boot video, still splash image, extracted animation frames, or boot audio is included. The optional custom media feature is for media supplied by the user.
 
 Users are solely responsible for ensuring that they have the necessary rights or permissions to use and distribute any custom images, videos, audio, logos, or other media they add to SteamFSE.

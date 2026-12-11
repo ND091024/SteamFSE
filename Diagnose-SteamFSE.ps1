@@ -31,3 +31,12 @@ try {
 }
 
 Write-Host "진단 파일 생성 완료: $out" -ForegroundColor Green
+
+
+"`n--- SteamFSE BootSplash log ---" | Out-File $out -Append -Encoding utf8
+$bootLog = Join-Path (Join-Path $env:LOCALAPPDATA "SteamFSE") "SteamFSE_BootSplash.log"
+if (Test-Path $bootLog) {
+    Get-Content $bootLog -Tail 300 | Out-File $out -Append -Encoding utf8
+} else {
+    "BootSplash log not found." | Out-File $out -Append -Encoding utf8
+}

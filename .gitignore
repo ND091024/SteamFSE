@@ -18,3 +18,14 @@ Desktop.ini
 # Editors
 .vscode/
 .idea/
+
+# Local splash assets, derived caches, and generated helper
+Splash.png
+SplashFirstFrame.png
+SplashAudio.wav
+Assets/SplashScreen.png
+Frames/
+Frames.new.*/
+Frames.old.*/
+BootSplash.exe
+SteamFSE_Diagnose_*.txt
