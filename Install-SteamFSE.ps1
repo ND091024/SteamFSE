@@ -79,7 +79,7 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.5 PUBLIC installation started."
+    Log "SteamFSE v0.2.6 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
@@ -206,38 +206,61 @@ try {
     Compile-SteamFSEExecutable $launcherSource $launcher "Launcher.exe"
     Compile-SteamFSEExecutable $bootSplashSource $bootSplash "BootSplash.exe"
 
+    # Same checked WinEXE with a separate no-argument recovery entry point.
+    Copy-Item -LiteralPath $launcher -Destination (Join-Path $InstallRoot "Recover-Steam-Big-Picture.exe") -ErrorAction Stop
+
     # Both compilations and assembly checks have passed. Only now touch the installed package.
+    $InstallRoot = $FinalInstallRoot
+    $journal = Join-Path $InstallRoot "SteamFSE_BootstrapVisibility.tsv"
+    if (Test-Path -LiteralPath $journal) {
+        Copy-Item -LiteralPath $journal -Destination $BuildRoot -Force
+    }
     $existing = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
     if ($existing) {
         Log ("Removing existing package: {0}" -f $existing.PackageFullName)
         Remove-AppxPackage -Package $existing.PackageFullName -ErrorAction Stop
         Start-Sleep -Milliseconds 700
     }
-    $InstallRoot = $FinalInstallRoot
-    $journal = Join-Path $InstallRoot "SteamFSE_BootstrapVisibility.tsv"
-    if (Test-Path -LiteralPath $journal) {
-        Copy-Item -LiteralPath $journal -Destination $BuildRoot -Force
-    }
-    if (Test-Path -LiteralPath $InstallRoot) {
-        Remove-Item -LiteralPath $InstallRoot -Recurse -Force
-    }
-    Move-Item -LiteralPath $BuildRoot -Destination $InstallRoot
-    $BuildRoot = $null
-
-    Log "Registering SteamFSE package..."
-    Add-AppxPackage -Register (Join-Path $InstallRoot "AppxManifest.xml") -ForceApplicationShutdown
-
-    Start-Sleep -Milliseconds 700
-    $pkg = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
-    if (-not $pkg) {
-        throw "패키지 등록 후 SteamFSE.Home을 찾지 못했습니다."
+    # Keep the previous media and binaries available if registration fails.
+    $PreviousRoot = $null
+    $movedNew = $false
+    try {
+        if (Test-Path -LiteralPath $InstallRoot) {
+            $backup = Join-Path $env:LOCALAPPDATA ("SteamFSE.Backup." + [Guid]::NewGuid().ToString("N"))
+            Move-Item -LiteralPath $InstallRoot -Destination $backup -ErrorAction Stop
+            $PreviousRoot = $backup
+            Log ("Previous installation retained at " + $PreviousRoot)
+        }
+        Move-Item -LiteralPath $BuildRoot -Destination $InstallRoot -ErrorAction Stop
+        $movedNew = $true
+        $BuildRoot = $null
+        Log "Registering SteamFSE package..."
+        Add-AppxPackage -Register (Join-Path $InstallRoot "AppxManifest.xml") -ForceApplicationShutdown
+        Start-Sleep -Milliseconds 700
+        $pkg = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
+        if (-not $pkg) { throw "SteamFSE.Home registration could not be confirmed." }
+    } catch {
+        $failure = $_
+        try {
+            if ($movedNew -and $PreviousRoot) {
+                Move-Item -LiteralPath $InstallRoot -Destination ($PreviousRoot + ".failed") -ErrorAction Stop
+            }
+            if ($PreviousRoot -and -not (Test-Path -LiteralPath $InstallRoot)) {
+                Move-Item -LiteralPath $PreviousRoot -Destination $InstallRoot -ErrorAction Stop
+            }
+            if ($existing -and (Test-Path -LiteralPath (Join-Path $InstallRoot "AppxManifest.xml"))) {
+                Add-AppxPackage -Register (Join-Path $InstallRoot "AppxManifest.xml") -ForceApplicationShutdown
+                Log "Previous package registered again."
+            }
+        } catch { Log ("Rollback could not finish: " + $_.Exception.Message) }
+        throw $failure
     }
 
     Log ("Registered: {0}" -f $pkg.PackageFullName)
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host " Steam FSE v0.2.5 PUBLIC 설치 완료" -ForegroundColor Green
+    Write-Host " Steam FSE v0.2.6 PUBLIC 설치 완료" -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
     Write-Host "설정 > 게임 > Xbox 모드/전체 화면 환경"

@@ -4,7 +4,7 @@ $ErrorActionPreference = "Stop"
 $InstallRoot = Join-Path $env:LOCALAPPDATA "SteamFSE"
 $FramesTarget = Join-Path $InstallRoot "Frames"
 if (-not (Test-Path -LiteralPath (Join-Path $InstallRoot "BootSplash.exe") -PathType Leaf)) {
-    Write-Host "Install-SteamFSE.cmd로 SteamFSE v0.2.5 공개판을 먼저 설치하세요." -ForegroundColor Yellow
+    Write-Host "Install-SteamFSE.cmd로 SteamFSE v0.2.6 공개판을 먼저 설치하세요." -ForegroundColor Yellow
     exit 1
 }
 

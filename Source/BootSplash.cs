@@ -80,7 +80,7 @@ namespace SteamFSE
         private const double Fps = 24000.0 / 1001.0;
         private readonly int frameCount;
         private readonly double loopDurationSeconds;
-        private bool animationPlaying;
+        private bool useAnimationDelay;
 
         private const int StartingSteamDelayMs = 10000;
         private const int DotAnimationIntervalMs = 400;
@@ -286,6 +286,7 @@ namespace SteamFSE
 
             audioPath = Path.Combine(framesDirectory, "SplashAudio.wav");
             frameCount = ReadFrameCount(framesDirectory);
+            useAnimationDelay = frameCount > 0;
             loopDurationSeconds = frameCount / Fps;
 
             WindowStyle = WindowStyle.None;
@@ -379,13 +380,23 @@ namespace SteamFSE
                     DispatcherPriority.Background);
 
             controlTimer.Interval =
-                TimeSpan.FromMilliseconds(200);
+                TimeSpan.FromMilliseconds(SteamGuardTimerIntervalMs);
 
             controlTimer.Tick +=
                 ControlTimerTick;
 
             SourceInitialized +=
                 SourceInitializedHandler;
+
+            // The first presented cover, not the end of a video loop, gates Steam.
+            ContentRendered += delegate
+            {
+                if (!closing && (frameCount == 0 || currentFrameIndex >= 0))
+                {
+                    SignalReady();
+                    BootLog.Write("BootTiming first cover rendered; Steam may start.");
+                }
+            };
 
             Loaded +=
                 LoadedHandler;
@@ -459,7 +470,7 @@ namespace SteamFSE
             controlTimer.Start();
             if (frameCount == 0)
             {
-                SignalReady();
+                statusPanel.Visibility = Visibility.Visible;
                 BootLog.Write("No custom animation; using text-only startup.");
                 return;
             }
@@ -567,6 +578,12 @@ namespace SteamFSE
             if (closing)
                 return;
 
+            // Also observe Stop on render ticks after the guard timer relaxes.
+            if (stopEvent != null && stopEvent.WaitOne(0))
+            {
+                CloseSplash();
+                return;
+            }
             renderCallbackCount++;
 
             double gapMs =
@@ -600,10 +617,9 @@ namespace SteamFSE
                     firstLoopCompleted = true;
 
                     RestorePlaybackScheduling();
-                    SignalReady();
 
                     BootLog.Write(
-                        "First WPF REV10 cycle completed; releasing Steam startup gate. " +
+                        "first playback cycle completed. " +
                         "renderCallbacks=" +
                         renderCallbackCount.ToString() +
                         ", renderGaps=" +
@@ -880,11 +896,17 @@ namespace SteamFSE
             {
                 BootLog.Write("Custom animation prebuffer incomplete; using text-only startup.");
                 frameImage.Source = null;
+                useAnimationDelay = false;
                 SignalReady();
                 UpdateStartingSteamStatus();
                 return;
             }
 
+            if (stopEvent != null && stopEvent.WaitOne(0))
+            {
+                CloseSplash();
+                return;
+            }
             RaisePlaybackScheduling();
 
             renderCallbackCount = 0;
@@ -907,7 +929,6 @@ namespace SteamFSE
             playbackClock.Restart();
             renderGapClock.Restart();
 
-            animationPlaying = true;
             if (!steamStartPhase || (DateTime.UtcNow - steamStartedUtc).TotalMilliseconds < StartingSteamDelayMs)
                 statusPanel.Visibility = Visibility.Collapsed;
             try { if (animationReadyEvent != null) animationReadyEvent.Set(); }
@@ -1317,11 +1338,7 @@ namespace SteamFSE
                         DateTime.MinValue;
                     steamGuardRelaxed = false;
 
-                    // Animation first-loop is already complete here, so a
-                    // short high-frequency guard cannot disturb playback.
-                    // It prevents newly-created Steam updater/bootstrap
-                    // windows from taking the topmost band even for one
-                    // visible frame.
+                    // Guard the cover during concurrent Steam startup and playback.
                     controlTimer.Interval =
                         TimeSpan.FromMilliseconds(
                             SteamGuardTimerIntervalMs);
@@ -1437,7 +1454,7 @@ namespace SteamFSE
                  steamStartedUtc)
                 .TotalMilliseconds;
 
-            int delayMs = animationPlaying ? StartingSteamDelayMs : 0;
+            int delayMs = useAnimationDelay ? StartingSteamDelayMs : 0;
             if (elapsedMs < delayMs)
                 return;
 
@@ -1478,8 +1495,9 @@ namespace SteamFSE
 
             closing = true;
 
-            BootLog.Write(
-                "Stop event received; hiding cover before WPF shutdown.");
+            BootLog.Write("BootTiming cover closing; playbackMs=" +
+                playbackClock.ElapsedMilliseconds + " completedLoops=" + lastCycle +
+                " frame=" + currentFrameIndex);
 
             DisarmSteamWindowEventGuard();
             BootstrapVisibility.RestoreRecorded(BootLog.Write);

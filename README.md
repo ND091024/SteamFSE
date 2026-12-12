@@ -2,14 +2,14 @@
 
 A lightweight Windows 11 Full Screen Experience (FSE / Xbox Mode) home launcher that starts Steam in Big Picture and then stays out of the way.
 
-**v0.2.5** · [Download the public ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.5_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.5_PUBLIC_SHA256.txt) · [Release notes](RELEASE_NOTES_v0.2.5.md) · [한국어](README_KO.md)
+**v0.2.6** · [Download the public ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.6_PUBLIC_SHA256.txt) · [Release notes](RELEASE_NOTES_v0.2.6.md) · [한국어](README_KO.md)
 
 ## What's new
 
-- Text-only startup by default. No boot video, splash image, frames, or audio are bundled.
-- An optional user-supplied animation is preloaded and loops until a stable Big Picture window is detected.
-- Steam startup-window handling and the handoff to Big Picture have been refined. A short appearance of the Steam update window is still possible.
-- After handoff, the launcher remains as a lightweight headless FSE home bridge. Home activation does not replay startup media, and the launcher does not intercept controller or keyboard input globally.
+- Steam can start as soon as the startup screen appears. A custom animation can hand off to Big Picture mid-loop. If Big Picture is already open full screen, SteamFSE skips the startup screen.
+- After a game exits, SteamFSE looks for the current Big Picture window and restores focus. It recognizes mixed-language titles such as `Steam Big Picture 모드`.
+- If the active Big Picture window stays black, SteamFSE can request one exit and re-entry into Big Picture. It does not force-quit Steam or the game.
+- The default startup screen shows text only. You can add your own MP4 after installation. SteamFSE uses no global keyboard or controller input hooks.
 
 ## Requirements
 
@@ -26,7 +26,7 @@ Earlier builds were tested on the ONEXPLAYER X2 Mini Pro. Results can vary acros
 3. In **Settings → Gaming → Xbox Mode / Full Screen Experience**, select **Steam FSE** as the home app and enable startup into Xbox Mode.
 4. To avoid a parallel Steam launch, turn off **Run Steam when my computer starts** in Steam settings. Restart Windows.
 
-The installer compiles and checks `Launcher.exe` and `BootSplash.exe` locally before replacing the existing package. An upgrade resets the custom boot media cache. If you use a custom clip, apply it again after installing.
+The installer compiles and checks `Launcher.exe` and `BootSplash.exe` locally before replacing the existing package. On upgrade, the installer moves the previous installation, including any cached media, to a separate `%LOCALAPPDATA%\SteamFSE.Backup.*` folder and attempts to restore it if registration fails. The new installation starts in text-only mode. If you use a custom clip, apply it again after installing.
 
 ## Optional custom boot animation
 
@@ -38,11 +38,18 @@ The custom clip loops while Steam starts. If startup takes at least 10 seconds, 
 
 Use `Remove-SplashVideo.cmd` to return to text-only startup.
 
-## Recovery and uninstall
+## Returning to Big Picture
+
+If Big Picture stays black after a game exits, allow about 15 seconds for automatic recovery. During recovery, SteamFSE checks 36 screen points only when it identifies a foreground, full-screen Big Picture window. It discards the colors immediately and saves no screenshots. Six consecutive near-black checks can trigger a single mode restart after another game-state check. A very dark screen may be misidentified, and Steam may ignore the request.
+
+- **Manual recovery** — After the game closes, run `Recover-Steam-Big-Picture.cmd`. You can also assign `%LOCALAPPDATA%\SteamFSE\Recover-Steam-Big-Picture.exe` to a handheld shortcut. This tool can reopen Big Picture even if the screen is visible.
+- **Troubleshooting** — Run `Collect-SteamFSE-Log.cmd` and review `SteamFSE_Log.txt` before sharing it. It may contain timestamps, Steam app IDs and window handles.
+
+## Startup recovery and uninstall
 
 - To reveal a Steam startup/update window, press **Esc** while the cover has focus or run `Show-Steam-Startup.cmd`.
 - Use `Diagnose-SteamFSE.ps1` to collect diagnostics. Installation logs are written next to the installer. Runtime logs are under `%LOCALAPPDATA%\SteamFSE`.
-- Before uninstalling, change the Xbox Mode/FSE home app back to Xbox or another launcher, then run `Uninstall-SteamFSE.cmd`.
+- Before uninstalling, change the Xbox Mode/FSE home app back to Xbox or another launcher, then run `Uninstall-SteamFSE.cmd`. Backup folders remain until you remove them manually.
 
 ## License
 

@@ -18,8 +18,7 @@ namespace SteamFSE
         internal const string BootCoverReadyEventName = "SteamFSE.BootSplash.CoverReady.v025";
 
         internal const string BootAnimationReadyEventName = "SteamFSE.BootSplash.AnimationReady.v025";
-
-        private const int SplashReadyWaitMs = 7000;
+        private const int SplashReadyWaitMs = 1500;
         // A functioning animated cover has no automatic readiness deadline.
         // Text-only and no-cover startup use a finite wait.
         private const int NoAnimationReadyTimeoutMs = 45000;
@@ -37,6 +36,22 @@ namespace SteamFSE
         [STAThread]
         private static void Main(string[] args)
         {
+            if ((args.Length == 1 && args[0] == "--recover-big-picture") ||
+                String.Equals(Path.GetFileNameWithoutExtension(System.Reflection.Assembly.GetExecutingAssembly().Location),
+                    "Recover-Steam-Big-Picture", StringComparison.OrdinalIgnoreCase))
+            {
+                // Independent of both the shortcut menu and the resident launcher's event loop.
+                using (Mutex gate = new Mutex(false, "SteamFSE.Home.ManualRecovery.v021"))
+                {
+                    bool acquired;
+                    try { acquired = gate.WaitOne(0); }
+                    catch (AbandonedMutexException) { acquired = true; }
+                    if (!acquired) return;
+                    try { new GameExitFocus(IntPtr.Zero).RequestHome("RecoveryTool"); }
+                    finally { gate.ReleaseMutex(); }
+                }
+                return;
+            }
             if (args.Length == 1 && String.Equals(args[0], "--show-steam-startup", StringComparison.Ordinal))
             {
                 try
@@ -63,7 +78,7 @@ namespace SteamFSE
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(RuntimeLog));
-                Log("SteamFSE v0.2.5 PUBLIC process started.");
+                Log("SteamFSE v0.2.6 PUBLIC process started.");
                 BootstrapVisibility.RestoreRecorded(Log);
 
                 using (EventWaitHandle activateEvent =
@@ -94,6 +109,16 @@ namespace SteamFSE
                 using (EventWaitHandle bootAnimationReady =
                     new EventWaitHandle(false, EventResetMode.ManualReset, BootAnimationReadyEventName))
                 {
+                    Stopwatch bootClock = Stopwatch.StartNew();
+                    IntPtr warm = SteamController.FindFullscreenSteamWindow();
+                    if (warm != IntPtr.Zero && SteamController.IsNamedPicture(warm) &&
+                        SteamController.IsFullscreenSteamWindow(warm))
+                    {
+                        SteamController.BringWindowForward(warm);
+                        Log("BootTiming already in Big Picture; skipping splash.");
+                        HeadlessShellLoop(activateEvent, warm);
+                        return;
+                    }
                     Process bootProcess = StartBootSplash();
 
                     if (bootProcess != null)
@@ -102,14 +127,15 @@ namespace SteamFSE
 
                         try
                         {
-                            ready = bootReady.WaitOne(SplashReadyWaitMs);
+                            ready = WaitHandle.WaitAny(new WaitHandle[] { bootReady, bootStop },
+                                SplashReadyWaitMs) == 0;
                         }
                         catch
                         {
                         }
 
                         Log(
-                            "BootSplash first-loop gate completed. ready=" +
+                            "BootTiming coverMs=" + bootClock.ElapsedMilliseconds + " ready=" +
                             ready.ToString());
                     }
                     else
@@ -124,15 +150,15 @@ namespace SteamFSE
                     {
                         Log("Steam executable was not found.");
                         StopBootSplash(bootProcess, bootStop);
-                        HeadlessShellLoop(activateEvent);
+                        HeadlessShellLoop(activateEvent, IntPtr.Zero);
                         return;
                     }
 
-                    // REV11 cover handshake:
+                    // Cover handshake:
                     // Do not launch Steam until BootSplash has received the
                     // Steam-start phase and has reasserted HWND_TOPMOST.
                     // This closes the short race where Steam's updater window
-                    // could appear before the 200 ms WPF control timer noticed
+                    // could appear before the WPF control timer noticed
                     // the SteamStarted event.
                     bool coverReady = false;
 
@@ -141,7 +167,7 @@ namespace SteamFSE
                         bootCoverReady.Reset();
                         bootSteamStarted.Set();
 
-                        if (bootProcess != null)
+                        if (IsBootSplashAlive(bootProcess) && !bootStop.WaitOne(0))
                         {
                             coverReady =
                                 bootCoverReady.WaitOne(
@@ -159,6 +185,7 @@ namespace SteamFSE
                             ex.Message);
                     }
 
+                    Log("BootTiming requestMs=" + bootClock.ElapsedMilliseconds);
                     if (SteamController.IsSteamRunning())
                     {
                         Log("INITIAL_WINDOW_POLICY not applied: Steam already running.");
@@ -180,7 +207,7 @@ namespace SteamFSE
                         SteamController.LaunchSteamGamepad(coverAlive);
                     }
 
-                    // With a running animation, keep animating until
+                    // While the splash process is alive, keep animating until
                     // a stable Big Picture window or an explicit recovery request.
                     // If the cover fails or was never available, do not wait forever.
                     Stopwatch noCoverClock = Stopwatch.StartNew();
@@ -203,19 +230,25 @@ namespace SteamFSE
 
                         SteamController.BringWindowForward(steamWindow);
                         try { DwmFlush(); } catch { }
-                        Thread.Sleep(180);
+
 
                         if (!bootStop.WaitOne(0) &&
                             SteamController.IsFullscreenSteamWindow(steamWindow))
                             break;
 
-                        Log("Steam candidate changed; keeping startup cover and revalidating.");
+                        Log("Steam candidate changed; keeping animated cover and revalidating.");
                         steamWindow = IntPtr.Zero;
                     }
 
                     if (steamWindow == IntPtr.Zero)
                         Log("readiness cancelled or cover unavailable; releasing cover for recovery.");
 
+                    if (steamWindow != IntPtr.Zero)
+                    {
+                        bootStop.Set();
+                        Log("BootTiming handoffMs=" + bootClock.ElapsedMilliseconds +
+                            " hwnd=" + steamWindow);
+                    }
                     // Only now remove the visual cover.
                     StopBootSplash(
                         bootProcess,
@@ -232,7 +265,7 @@ namespace SteamFSE
                     }
 
                     Log("Entered headless shell persistence loop.");
-                    HeadlessShellLoop(activateEvent);
+                    HeadlessShellLoop(activateEvent, steamWindow);
                 }
             }
         }
@@ -318,91 +351,30 @@ namespace SteamFSE
             Stopwatch startupClock, EventWaitHandle bootStop, Process requiredCover,
             EventWaitHandle bootAnimationReady)
         {
-
-            IntPtr candidate =
-                IntPtr.Zero;
-
-            DateTime stableSinceUtc =
-                DateTime.MinValue;
-
-            int stableSamples = 0;
-
+            IntPtr candidate = IntPtr.Zero;
+            int samples = 0;
+            bool named = false;
             while ((startupClock.ElapsedMilliseconds < NoAnimationReadyTimeoutMs ||
                     (requiredCover != null && bootAnimationReady.WaitOne(0))) &&
                    !bootStop.WaitOne(0) &&
                    (requiredCover == null || IsBootSplashAlive(requiredCover)))
             {
-                IntPtr hWnd =
-                    SteamController
-                    .FindFullscreenSteamWindow();
-
-                if (hWnd == IntPtr.Zero)
+                IntPtr current = SteamController.FindFullscreenSteamWindow();
+                bool identified = current != IntPtr.Zero && SteamController.IsNamedPicture(current);
+                if (current == IntPtr.Zero || current != candidate || named != identified)
                 {
-                    candidate =
-                        IntPtr.Zero;
-
-                    stableSinceUtc =
-                        DateTime.MinValue;
-
-                    stableSamples = 0;
-
-                    Thread.Sleep(80);
-                    continue;
+                    candidate = current;
+                    named = identified;
+                    samples = 0;
+                    if (current != IntPtr.Zero)
+                        Log("BootTiming candidate afterRequestMs=" + startupClock.ElapsedMilliseconds +
+                            " named=" + named + " hwnd=" + current);
                 }
-
-                if (hWnd != candidate)
-                {
-                    candidate = hWnd;
-                    stableSinceUtc =
-                        DateTime.UtcNow;
-                    stableSamples = 1;
-
-                    // Make the Big Picture candidate foreground underneath
-                    // the still-visible topmost splash.
-                    SteamController
-                        .BringWindowForward(
-                            candidate);
-
-                    Log(
-                        "Near-fullscreen Steam candidate detected; stability check started.");
-                }
-                else
-                {
-                    stableSamples++;
-                }
-
-                double stableMs =
-                    (DateTime.UtcNow -
-                     stableSinceUtc)
-                    .TotalMilliseconds;
-
-                if (stableSamples >= 7 &&
-                    stableMs >= 550 &&
-                    SteamController
-                        .IsFullscreenSteamWindow(
-                            candidate))
-                {
-                    SteamController
-                        .BringWindowForward(
-                            candidate);
-
-                    try { DwmFlush(); } catch { }
-
-                    Log(
-                        "Steam Big Picture fullscreen window stable for handoff. samples=" +
-                        stableSamples.ToString() +
-                        ", stableMs=" +
-                        stableMs.ToString("F0"));
-
-                    return candidate;
-                }
-
-                Thread.Sleep(80);
+                if (current != IntPtr.Zero && ++samples >= (named ? 2 : 4) &&
+                    SteamController.IsFullscreenSteamWindow(current))
+                    return current;
+                bootStop.WaitOne(40);
             }
-
-            Log(
-                "Stable fullscreen Steam window wait ended (recovery, cover exit, or no-cover timeout).");
-
             return IntPtr.Zero;
         }
 
@@ -422,8 +394,9 @@ namespace SteamFSE
         }
 
         private static void HeadlessShellLoop(
-            EventWaitHandle activateEvent)
+            EventWaitHandle activateEvent, IntPtr handoffWindow)
         {
+            GameExitFocus exitFocus = new GameExitFocus(handoffWindow);
             DateTime lastRestartAttemptUtc =
                 DateTime.MinValue;
 
@@ -434,19 +407,19 @@ namespace SteamFSE
                     if (activateEvent.WaitOne(1000))
                     {
                         Log("Secondary FSE activation received.");
-                        SteamController.OpenGamepadUiAndFocus(3000);
+                        exitFocus.RequestHome("FSEHome");
                         continue;
                     }
 
-                    if (!SteamController.IsSteamRunning() &&
-                        (DateTime.UtcNow -
-                         lastRestartAttemptUtc).TotalSeconds >= 3)
+                    if (SteamController.IsSteamRunning())
                     {
+                        exitFocus.Tick();
+                    }
+                    else if ((DateTime.UtcNow - lastRestartAttemptUtc).TotalSeconds >= 3)
+                    {
+                        exitFocus = new GameExitFocus(IntPtr.Zero);
                         lastRestartAttemptUtc = DateTime.UtcNow;
-
-                        Log(
-                            "Steam process not found; relaunching headlessly.");
-
+                        Log("Steam process not found; relaunching headlessly.");
                         SteamController.LaunchSteamGamepad();
                         SteamController.WaitForSteamAndFocus(15000);
                     }
@@ -475,6 +448,453 @@ namespace SteamFSE
             catch
             {
             }
+        }
+    }
+
+    // Steam's running-app values are advisory. Treat unknown values separately
+    // from a confirmed idle state, especially while Steam is restarting.
+    internal sealed class GameExitFocus
+    {
+        private uint activeApp;
+        private int idleSamples;
+        private int recoveryTick;
+        private int focusedSamples;
+        private bool requestedUi;
+        private IntPtr lastFocused;
+        private IntPtr handoffWindow;
+        private uint handoffPid;
+        private bool reportedUnknown;
+        private string trigger = "GameExit";
+        private IntPtr previousTarget;
+        private const string SteamKey = @"Software\Valve\Steam";
+        private uint lastGame;
+        private IntPtr scanForeground;
+        private readonly Stopwatch appScan = new Stopwatch();
+        private readonly PictureHealth health = new PictureHealth();
+        private bool reopened;
+        private bool allowReset;
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetDC(IntPtr hwnd);
+        [DllImport("user32.dll")]
+        private static extern int ReleaseDC(IntPtr hwnd, IntPtr dc);
+        [DllImport("gdi32.dll")]
+        private static extern uint GetPixel(IntPtr dc, int x, int y);
+        [DllImport("user32.dll")]
+        private static extern int GetSystemMetrics(int index);
+
+        private delegate bool EnumProc(IntPtr window, IntPtr data);
+        [DllImport("user32.dll")]
+        private static extern bool EnumWindows(EnumProc callback, IntPtr data);
+        [DllImport("user32.dll")]
+        private static extern bool IsIconic(IntPtr window);
+        [DllImport("user32.dll")]
+        private static extern bool ShowWindowAsync(IntPtr window, int command);
+        [DllImport("user32.dll")]
+        private static extern bool SetForegroundWindow(IntPtr window);
+
+        [DllImport("user32.dll")]
+        private static extern IntPtr GetForegroundWindow();
+
+        [DllImport("user32.dll")]
+        private static extern uint GetWindowThreadProcessId(IntPtr window, out uint pid);
+
+        [DllImport("user32.dll")]
+        private static extern bool IsWindowVisible(IntPtr window);
+
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder title, int length);
+
+        public GameExitFocus(IntPtr window)
+        {
+            handoffWindow = window;
+            if (window != IntPtr.Zero)
+                GetWindowThreadProcessId(window, out handoffPid);
+        }
+
+        private static uint? ReadDword(string path, string name)
+        {
+            using (RegistryKey key = Registry.CurrentUser.OpenSubKey(path))
+            {
+                object value = key == null ? null : key.GetValue(name);
+                if (value is int)
+                    return unchecked((uint)(int)value);
+                return null;
+            }
+        }
+
+        // A zero/missing RunningAppID alone cannot identify games on every client.
+        // Read Apps only occasionally outside Steam and re-check before a mode reset.
+        private static uint OtherRunningApp()
+        {
+            using (RegistryKey apps = Registry.CurrentUser.OpenSubKey(SteamKey + @"\Apps"))
+            {
+                if (apps == null) return 0;
+                foreach (string name in apps.GetSubKeyNames())
+                {
+                    uint id;
+                    if (!UInt32.TryParse(name, out id) || id == 0) continue;
+                    using (RegistryKey key = apps.OpenSubKey(name))
+                    {
+                        if (key != null && Object.Equals(key.GetValue("Running"), 1)) return id;
+                    }
+                }
+            }
+            return 0;
+        }
+
+        private static uint? AppState(uint id)
+        {
+            return ReadDword(SteamKey + @"\Apps\" + id.ToString(
+                System.Globalization.CultureInfo.InvariantCulture), "Running");
+        }
+
+        private uint? SampleGame()
+        {
+            try
+            {
+                uint? root = ReadDword(SteamKey, "RunningAppID");
+                if (root.GetValueOrDefault() != 0) return root;
+                uint id = activeApp != 0 ? activeApp : lastGame;
+                uint? state = id != 0 ? AppState(id) : null;
+                if (state == 1) return id;
+                if (activeApp == 0 && recoveryTick == 0)
+                {
+                    IntPtr fg = GetForegroundWindow();
+                    uint pid;
+                    if (fg != IntPtr.Zero && fg != handoffWindow &&
+                        (!appScan.IsRunning || appScan.ElapsedMilliseconds >= 15000 ||
+                        (fg != scanForeground && appScan.ElapsedMilliseconds >= 2000)) &&
+                        !IsSteamWindow(fg, out pid))
+                    {
+                        appScan.Restart();
+                        scanForeground = fg;
+                        uint app = OtherRunningApp();
+                        if (app != 0) return app;
+                    }
+                }
+                if (state == 0) return 0;
+                return root;
+            }
+            catch (Exception) { return null; }
+        }
+
+        private bool SafeToReset(bool manual)
+        {
+            try
+            {
+                uint? root = ReadDword(SteamKey, "RunningAppID");
+                uint? state = lastGame != 0 ? AppState(lastGame) : null;
+                if (root.GetValueOrDefault() != 0 || state == 1) return false;
+                if (!manual && root != 0 && state != 0) return false;
+                return OtherRunningApp() == 0;
+            }
+            catch { return false; }
+        }
+
+        public void Tick()
+        {
+            uint? sample = SampleGame();
+            if (!sample.HasValue)
+            {
+                idleSamples = 0;
+                recoveryTick = 0;
+                if (!reportedUnknown)
+                    Program.Log("GameExitFocus: Steam running-app state unavailable.");
+                reportedUnknown = true;
+                return;
+            }
+            reportedUnknown = false;
+            Observe(sample.Value);
+        }
+
+        private void Observe(uint app)
+        {
+            if (app != 0)
+            {
+                if (app != activeApp)
+                    Program.Log("GameExitFocus: tracking app " + app);
+                activeApp = app;
+                idleSamples = 0;
+                recoveryTick = 0;
+                return;
+            }
+
+            if (activeApp != 0)
+            {
+                if (++idleSamples < 2)
+                    return;
+                uint other;
+                try { other = OtherRunningApp(); } catch { idleSamples = 0; return; }
+                if (other != 0) { Observe(other); return; }
+                lastGame = activeApp;
+                Program.Log("GameExitFocus: exit confirmed for app " + activeApp);
+                activeApp = 0;
+                idleSamples = 0;
+                BeginRecovery("GameExit", false);
+            }
+
+            if (recoveryTick != 0)
+                Recover();
+        }
+
+        private static bool IsSteamWindow(IntPtr window, out uint pid)
+        {
+            pid = 0;
+            if (window == IntPtr.Zero || !IsWindowVisible(window))
+                return false;
+            GetWindowThreadProcessId(window, out pid);
+            try
+            {
+                using (Process owner = Process.GetProcessById((int)pid))
+                {
+                    string name = owner.ProcessName;
+                    return String.Equals(name, "steamwebhelper", StringComparison.OrdinalIgnoreCase) ||
+                        String.Equals(name, "steam", StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            catch (ArgumentException) { return false; }
+            catch (InvalidOperationException) { return false; }
+            catch (System.ComponentModel.Win32Exception) { return false; }
+        }
+
+        // Score every eligible Steam window. A titled Big Picture window wins
+        // over an older cached handle, even if the desktop client is larger.
+        private static int CandidateScore(bool named, bool cached, bool fullscreen, bool genericTitle)
+        {
+            if (named) return 100 + (fullscreen ? 4 : 0) + (cached ? 1 : 0);
+            return cached && fullscreen && genericTitle ? 10 : 0;
+        }
+
+        private IntPtr ResolveTarget()
+        {
+            IntPtr best = IntPtr.Zero;
+            uint bestPid = 0;
+            int bestScore = 0;
+            EnumWindows(delegate(IntPtr candidate, IntPtr data)
+            {
+                uint pid;
+                if (!IsSteamWindow(candidate, out pid)) return true;
+                System.Text.StringBuilder title = new System.Text.StringBuilder(256);
+                GetWindowText(candidate, title, title.Capacity);
+                string caption = title.ToString().Trim();
+                bool named = SteamController.IsPictureCaption(caption);
+                if (SteamController.Cloaked(candidate) || BootstrapVisibility.Matches(candidate)) return true;
+                bool cached = candidate == handoffWindow && pid == handoffPid;
+                if (!named && !cached) return true;
+                int score = CandidateScore(named, cached,
+                    SteamController.IsFullscreenSteamWindow(candidate),
+                    caption.Length == 0 || String.Equals(caption, "Steam", StringComparison.OrdinalIgnoreCase));
+                if (score > bestScore)
+                {
+                    best = candidate;
+                    bestPid = pid;
+                    bestScore = score;
+                }
+                return true;
+            }, IntPtr.Zero);
+            if (best != IntPtr.Zero)
+            {
+                handoffWindow = best;
+                handoffPid = bestPid;
+            }
+            return best;
+        }
+
+        private void BeginRecovery(string source, bool uiAlreadyRequested)
+        {
+            trigger = source;
+            recoveryTick = 1;
+            focusedSamples = 0;
+            lastFocused = IntPtr.Zero;
+            previousTarget = IntPtr.Zero;
+            requestedUi = uiAlreadyRequested;
+            reopened = false;
+            allowReset = source == "GameExit" || source == "RecoveryTool" || source == "FSEHome";
+            health.Clear();
+            Program.Log("FocusRecovery start: " + trigger);
+        }
+
+        public void RequestHome(string source)
+        {
+            BeginRecovery(source, true);
+            if (SteamController.IsSteamRunning())
+            {
+                IntPtr target = ResolveTarget();
+                // The standalone helper is also usable when the black window
+                // cannot be focused. Do not switch modes during a reported game.
+                if (source != "RecoveryTool" || !TryReopen(target, true))
+                    SteamController.RequestGamepadUi();
+            }
+            else SteamController.LaunchSteamGamepad();
+            while (recoveryTick != 0)
+            {
+                Recover();
+                if (recoveryTick != 0) Thread.Sleep(750);
+            }
+        }
+
+        // Probe only the foreground Steam surface during a bounded recovery.
+        // Discard each color immediately. No bitmap, file or stream is created.
+        private static int Probe(IntPtr window)
+        {
+            if (!SteamController.IsNamedPicture(window) ||
+                !SteamController.IsFullscreenSteamWindow(window) || GetForegroundWindow() != window)
+                return -1;
+            int w = GetSystemMetrics(0), h = GetSystemMetrics(1);
+            if (w <= 0 || h <= 0) return -1;
+            IntPtr dc = GetDC(IntPtr.Zero);
+            if (dc == IntPtr.Zero) return -1;
+            try
+            {
+                // Leave the top performance overlay and edges out of the sample.
+                for (int y = 2; y <= 8; y += 2)
+                for (int x = 1; x <= 9; x++)
+                {
+                    uint color = GetPixel(dc, w*x/10, h*y/10);
+                    if (color == UInt32.MaxValue) return -1;
+                    if (!PictureHealth.Dark(color)) return 1;
+                }
+                return GetForegroundWindow() == window ? 0 : -1;
+            }
+            finally { ReleaseDC(IntPtr.Zero, dc); }
+        }
+
+        private bool TryReopen(IntPtr window, bool manual)
+        {
+            if (reopened || !allowReset || window == IntPtr.Zero ||
+                !SteamController.IsNamedPicture(window)) return false;
+            using (Mutex mutex = new Mutex(false, "SteamFSE.ModeReset.v022"))
+            {
+                bool acquired;
+                try { acquired = mutex.WaitOne(0); }
+                catch (AbandonedMutexException) { acquired = true; }
+                if (!acquired) return false;
+                try
+                {
+                    uint owner;
+                    if (!SafeToReset(manual) || !IsSteamWindow(window, out owner) ||
+                        !SteamController.IsNamedPicture(window) || (!manual && Probe(window) != 0))
+                        return false;
+                    reopened = true;
+                    Program.Log("FocusRecovery mode reset requested: " + trigger + " hwnd=" + window);
+                    if (!SteamController.RequestMode("steam://close/bigpicture")) return false;
+                    // Wait for the old Steam view to disappear. Even a delayed or
+                    // ignored close must be paired with exactly one open request.
+                    try
+                    {
+                        Stopwatch wait = Stopwatch.StartNew();
+                        while (wait.ElapsedMilliseconds < 3000)
+                        {
+                            Thread.Sleep(120);
+                            uint pid;
+                            if (!IsSteamWindow(window, out pid) || pid != owner ||
+                                !SteamController.IsNamedPicture(window)) break;
+                        }
+                        Program.Log("FocusRecovery close waitMs=" + wait.ElapsedMilliseconds);
+                    }
+                    finally
+                    {
+                        if (SteamController.IsSteamRunning())
+                        {
+                            if (!SteamController.RequestMode("steam://open/bigpicture"))
+                                SteamController.RequestGamepadUi();
+                        }
+                    }
+                    handoffWindow = lastFocused = previousTarget = IntPtr.Zero;
+                    handoffPid = 0;
+                    health.Clear();
+                    recoveryTick = 1;
+                    requestedUi = true;
+                    focusedSamples = 0;
+                    return true;
+                }
+                finally { mutex.ReleaseMutex(); }
+            }
+        }
+
+        private void Recover()
+        {
+            IntPtr window = ResolveTarget();
+            IntPtr foreground = GetForegroundWindow();
+            if (window != previousTarget || recoveryTick == 1)
+            {
+                Program.Log("FocusRecovery target: " + trigger + " hwnd=" + window + " foreground=" + foreground);
+                previousTarget = window;
+            }
+            if (window != IntPtr.Zero && foreground == window && !IsIconic(window))
+            {
+                focusedSamples = (lastFocused == window) ? focusedSamples + 1 : 1;
+                lastFocused = window;
+                int result = Probe(window);
+                bool black = health.Observe(window, result);
+                if (result == 0)
+                {
+                    Program.Log("FocusRecovery dark sample: " + trigger + " count=" + health.Count);
+                    if (!requestedUi && health.Count == 2)
+                    {
+                        requestedUi = true;
+                        SteamController.RequestGamepadUi();
+                    }
+                    if (black && !reopened && TryReopen(window, false)) return;
+                }
+                else if (result > 0 && focusedSamples >= 2 && health.Visible >= 2)
+                {
+                    Program.Log("FocusRecovery foreground with visible content: " + trigger + " hwnd=" + window);
+                    recoveryTick = 0;
+                    return;
+                }
+                else if (result < 0 && !requestedUi && focusedSamples >= 2)
+                {
+                    requestedUi = true;
+                    SteamController.RequestGamepadUi();
+                }
+            }
+            else
+            {
+                health.Clear();
+                focusedSamples = 0;
+                lastFocused = IntPtr.Zero;
+                if ((!requestedUi && (window == IntPtr.Zero || recoveryTick >= 2)) ||
+                    (reopened && recoveryTick == 5 && window == IntPtr.Zero))
+                {
+                    requestedUi = true;
+                    SteamController.RequestGamepadUi();
+                }
+                if (window != IntPtr.Zero)
+                {
+                    if (IsIconic(window)) ShowWindowAsync(window, 9);
+                    bool accepted = SetForegroundWindow(window);
+                    Program.Log("FocusRecovery attempt: " + trigger + " tick=" + recoveryTick +
+                        " target=" + window + " foreground=" + foreground + " accepted=" + accepted);
+                }
+            }
+
+            if (++recoveryTick > 12)
+            {
+                Program.Log("FocusRecovery timeout: " + trigger + " target=" + window +
+                    " foreground=" + foreground + " reopened=" + reopened);
+                recoveryTick = 0;
+            }
+        }
+    }
+
+    internal sealed class PictureHealth
+    {
+        private IntPtr window;
+        internal int Count, Visible;
+        internal static bool Dark(uint rgb)
+        {
+            return (rgb & 255) <= 18 && ((rgb >> 8) & 255) <= 18 && ((rgb >> 16) & 255) <= 18;
+        }
+        internal void Clear() { Count = Visible = 0; window = IntPtr.Zero; }
+        internal bool Observe(IntPtr target, int result)
+        {
+            if (window != target) Clear();
+            window = target;
+            Count = result == 0 ? Count + 1 : 0;
+            Visible = result > 0 ? Visible + 1 : 0;
+            return target != IntPtr.Zero && Count == 6;
         }
     }
 
@@ -590,30 +1010,26 @@ namespace SteamFSE
             }
         }
 
-        public static void RequestGamepadUi()
+        internal static bool RequestMode(string uri)
         {
             try
             {
-                ProcessStartInfo psi =
-                    new ProcessStartInfo();
-
-                psi.FileName =
-                    "steam://open/gamepadui";
-                psi.UseShellExecute = true;
-
-                Process.Start(psi);
-
-                Program.Log(
-                    "steam://open/gamepadui requested.");
+                using (Process request = Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }))
+                {
+                    Program.Log("FocusRecovery URI requested: " + uri);
+                }
+                return true;
             }
             catch (Exception ex)
             {
-                Program.Log(
-                    "Gamepad URI request failed: " +
-                    ex.Message);
-
-                LaunchSteamGamepad();
+                Program.Log("FocusRecovery URI failed: " + ex.Message);
+                return false;
             }
+        }
+
+        public static void RequestGamepadUi()
+        {
+            if (!RequestMode("steam://open/gamepadui")) LaunchSteamGamepad();
         }
 
         public static void OpenGamepadUiAndFocus(
@@ -670,277 +1086,84 @@ namespace SteamFSE
             }
         }
 
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetWindowText(IntPtr window, System.Text.StringBuilder title, int length);
+        [DllImport("user32.dll", EntryPoint="GetWindowLongW")]
+        private static extern int GetStyle(IntPtr window, int index);
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attr, out int value, int bytes);
+
+        internal static bool Cloaked(IntPtr window)
+        {
+            int value;
+            return DwmGetWindowAttribute(window, 14, out value, 4) == 0 && value != 0;
+        }
+
+        internal static bool IsPictureCaption(string title)
+        {
+            string name = title.Replace(" ", "").Replace("-", "").Replace("–", "")
+                .Replace("\u00a0", "").Replace("빅픽쳐", "빅픽처").ToLowerInvariant();
+            if (name.StartsWith("steam", StringComparison.Ordinal)) name = name.Substring(5);
+            else if (name.StartsWith("스팀", StringComparison.Ordinal)) name = name.Substring(2);
+            if (name.EndsWith("모드", StringComparison.Ordinal)) name = name.Substring(0, name.Length - 2);
+            else if (name.EndsWith("mode", StringComparison.Ordinal)) name = name.Substring(0, name.Length - 4);
+            return name == "bigpicture" || name == "빅픽처";
+        }
+
+        internal static bool IsNamedPicture(IntPtr window)
+        {
+            System.Text.StringBuilder title = new System.Text.StringBuilder(256);
+            GetWindowText(window, title, title.Capacity);
+            return IsPictureCaption(title.ToString().Trim());
+        }
+
+        // Match the primary panel. Avoid reopening process handles for tiny/hidden windows.
+        private static int PictureRank(IntPtr window)
+        {
+            RECT rect;
+            if (window == IntPtr.Zero || !IsWindowVisible(window) || IsIconic(window) ||
+                !GetWindowRect(window, out rect)) return 0;
+            int w = GetSystemMetrics(SM_CXSCREEN), h = GetSystemMetrics(SM_CYSCREEN);
+            if (w <= 0 || h <= 0 || rect.Left > w/20 || rect.Top > h/20 ||
+                rect.Right < w-w/20 || rect.Bottom < h-h/20) return 0;
+            uint pid;
+            GetWindowThreadProcessId(window, out pid);
+            if (pid == 0) return 0;
+            try
+            {
+                using (Process p = Process.GetProcessById((int)pid))
+                {
+                    bool web = String.Equals(p.ProcessName, "steamwebhelper", StringComparison.OrdinalIgnoreCase);
+                    if (!web && !String.Equals(p.ProcessName, "steam", StringComparison.OrdinalIgnoreCase)) return 0;
+                    if (Cloaked(window) || BootstrapVisibility.Matches(window)) return 0;
+                    if (IsNamedPicture(window)) return web ? 4 : 3;
+                    // Fallback for localized or blank titles. Require a borderless
+                    // panel-filling web surface, not a maximized desktop client.
+                    if (!web || (GetStyle(window, -16) & 0x00C00000) == 0x00C00000 ||
+                        rect.Left > 2 || rect.Top > 2 || rect.Right < w-2 || rect.Bottom < h-2)
+                        return 0;
+                    return 1;
+                }
+            }
+            catch { return 0; }
+        }
+
         public static IntPtr FindFullscreenSteamWindow()
         {
-            IntPtr best =
-                IntPtr.Zero;
-
-            long bestScore =
-                0;
-
-            int screenWidth =
-                GetSystemMetrics(
-                    SM_CXSCREEN);
-
-            int screenHeight =
-                GetSystemMetrics(
-                    SM_CYSCREEN);
-
-            if (screenWidth <= 0 ||
-                screenHeight <= 0)
-                return IntPtr.Zero;
-
-            long screenArea =
-                (long)screenWidth *
-                (long)screenHeight;
-
-            int toleranceX =
-                Math.Max(
-                    32,
-                    screenWidth / 20);
-
-            int toleranceY =
-                Math.Max(
-                    24,
-                    screenHeight / 20);
-
-            EnumWindowsProc callback =
-                delegate(
-                    IntPtr hWnd,
-                    IntPtr lParam)
+            IntPtr best = IntPtr.Zero;
+            int rank = 0;
+            EnumWindows(delegate(IntPtr window, IntPtr unused)
             {
-                try
-                {
-                    if (!IsWindowVisible(
-                        hWnd))
-                        return true;
-
-                    uint pid;
-
-                    GetWindowThreadProcessId(
-                        hWnd,
-                        out pid);
-
-                    if (pid == 0)
-                        return true;
-
-                    Process p =
-                        Process.GetProcessById(
-                            (int)pid);
-
-                    string name =
-                        p.ProcessName
-                         .ToLowerInvariant();
-
-                    if (name !=
-                            "steamwebhelper" &&
-                        name !=
-                            "steam")
-                        return true;
-
-                    RECT r;
-
-                    if (!GetWindowRect(
-                            hWnd,
-                            out r))
-                        return true;
-
-                    long width =
-                        Math.Max(
-                            0,
-                            r.Right -
-                            r.Left);
-
-                    long height =
-                        Math.Max(
-                            0,
-                            r.Bottom -
-                            r.Top);
-
-                    long area =
-                        width *
-                        height;
-
-                    bool coversWidth =
-                        width >=
-                        (long)(
-                            screenWidth *
-                            0.90);
-
-                    bool coversHeight =
-                        height >=
-                        (long)(
-                            screenHeight *
-                            0.90);
-
-                    bool coversArea =
-                        area >=
-                        (long)(
-                            screenArea *
-                            0.82);
-
-                    bool coversEdges =
-                        r.Left <= toleranceX &&
-                        r.Top <= toleranceY &&
-                        r.Right >=
-                            screenWidth -
-                            toleranceX &&
-                        r.Bottom >=
-                            screenHeight -
-                            toleranceY;
-
-                    if (!coversWidth ||
-                        !coversHeight ||
-                        !coversArea ||
-                        !coversEdges)
-                        return true;
-
-                    // Big Picture is normally hosted by steamwebhelper.
-                    // Prefer it when both a transitional steam.exe window
-                    // and the real UI happen to be near-fullscreen.
-                    long score =
-                        area;
-
-                    if (name ==
-                        "steamwebhelper")
-                    {
-                        score +=
-                            screenArea;
-                    }
-
-                    if (score >
-                        bestScore)
-                    {
-                        bestScore =
-                            score;
-
-                        best =
-                            hWnd;
-                    }
-                }
-                catch
-                {
-                }
-
-                return true;
-            };
-
-            EnumWindows(
-                callback,
-                IntPtr.Zero);
-
+                int score = PictureRank(window);
+                if (score > rank) { best = window; rank = score; }
+                return rank < 4;
+            }, IntPtr.Zero);
             return best;
         }
 
-        public static bool IsFullscreenSteamWindow(
-            IntPtr hWnd)
+        public static bool IsFullscreenSteamWindow(IntPtr window)
         {
-            if (hWnd ==
-                IntPtr.Zero)
-                return false;
-
-            try
-            {
-                if (!IsWindowVisible(
-                        hWnd))
-                    return false;
-
-                uint pid;
-
-                GetWindowThreadProcessId(
-                    hWnd,
-                    out pid);
-
-                if (pid == 0)
-                    return false;
-
-                Process p =
-                    Process.GetProcessById(
-                        (int)pid);
-
-                string name =
-                    p.ProcessName
-                     .ToLowerInvariant();
-
-                if (name !=
-                        "steamwebhelper" &&
-                    name !=
-                        "steam")
-                    return false;
-
-                RECT r;
-
-                if (!GetWindowRect(
-                        hWnd,
-                        out r))
-                    return false;
-
-                int screenWidth =
-                    GetSystemMetrics(
-                        SM_CXSCREEN);
-
-                int screenHeight =
-                    GetSystemMetrics(
-                        SM_CYSCREEN);
-
-                long width =
-                    Math.Max(
-                        0,
-                        r.Right -
-                        r.Left);
-
-                long height =
-                    Math.Max(
-                        0,
-                        r.Bottom -
-                        r.Top);
-
-                long area =
-                    width *
-                    height;
-
-                long screenArea =
-                    (long)screenWidth *
-                    (long)screenHeight;
-
-                int toleranceX =
-                    Math.Max(
-                        32,
-                        screenWidth / 20);
-
-                int toleranceY =
-                    Math.Max(
-                        24,
-                        screenHeight / 20);
-
-                return
-                    width >=
-                        (long)(
-                            screenWidth *
-                            0.90) &&
-                    height >=
-                        (long)(
-                            screenHeight *
-                            0.90) &&
-                    area >=
-                        (long)(
-                            screenArea *
-                            0.82) &&
-                    r.Left <=
-                        toleranceX &&
-                    r.Top <=
-                        toleranceY &&
-                    r.Right >=
-                        screenWidth -
-                        toleranceX &&
-                    r.Bottom >=
-                        screenHeight -
-                        toleranceY;
-            }
-            catch
-            {
-                return false;
-            }
+            return PictureRank(window) > 0;
         }
 
         public static IntPtr FindBestSteamWindow()
