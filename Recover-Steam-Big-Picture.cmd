@@ -2,7 +2,7 @@
 setlocal
 set "helper=%LOCALAPPDATA%\SteamFSE\Recover-Steam-Big-Picture.exe"
 if not exist "%helper%" (
-  echo Install SteamFSE v0.2.6 first.
+  echo Install SteamFSE v0.2.7 first.
   pause
   exit /b 1
 )

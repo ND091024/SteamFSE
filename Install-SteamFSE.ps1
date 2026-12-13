@@ -1,4 +1,5 @@
-﻿$ErrorActionPreference = "Stop"
+﻿. "$PSScriptRoot\Strings.ps1"
+$ErrorActionPreference = "Stop"
 
 $PackageName = "SteamFSE.Home"
 $SourceRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -79,13 +80,13 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.6 PUBLIC installation started."
+    Log "SteamFSE v0.2.7 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
     Log ("Windows: {0} / Build {1}" -f $os.Caption, $build)
     if ($build -lt 26100) {
-        throw "Windows 11 build 26100 (24H2) 이상이 필요합니다."
+        throw (Get-AppText 702)
     }
 
     $devMode = (Get-ItemProperty `
@@ -95,8 +96,8 @@ try {
 
     if ($devMode -ne 1) {
         Write-Host ""
-        Write-Host "개발자 모드가 꺼져 있습니다." -ForegroundColor Yellow
-        Write-Host "설정 > 시스템 > 고급 > 개발자용에서 개발자 모드를 켠 뒤 다시 실행하세요." -ForegroundColor Yellow
+        Write-Host (Get-AppText 703) -ForegroundColor Yellow
+        Write-Host (Get-AppText 704) -ForegroundColor Yellow
         throw "Developer Mode is required."
     }
 
@@ -106,13 +107,13 @@ try {
     )
     $csc = $cscCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $csc) {
-        throw ".NET Framework C# compiler(csc.exe)를 찾지 못했습니다."
+        throw (Get-AppText 705)
     }
     Log ("Compiler: {0}" -f $csc)
 
     $refRoot = Find-FrameworkReferenceRoot
     if (-not $refRoot) {
-        throw "WPF Reference Assemblies를 찾지 못했습니다. .NET Framework 4.x 구성요소가 필요합니다."
+        throw (Get-AppText 706)
     }
     Log ("Reference root: {0}" -f $refRoot)
 
@@ -131,7 +132,7 @@ try {
     foreach ($name in $needed) {
         $resolved = Resolve-Reference $refRoot $name
         if (-not $resolved) {
-            throw ("컴파일 참조 파일을 찾지 못했습니다: {0}" -f $name)
+            throw (((Get-AppText 707) + " {0}") -f $name)
         }
         $refs += $resolved
         Log ("Reference: {0}" -f $resolved)
@@ -188,7 +189,7 @@ try {
         $outputLines | ForEach-Object { Log ("CSC[{0}]: {1}" -f $label, $_) }
 
         if ($LASTEXITCODE -ne 0 -or -not (Test-Path $output)) {
-            throw ("{0} 컴파일에 실패했습니다. 자세한 내용: {1}" -f $label, $CompileLog)
+            throw (((Get-AppText 708) + " {0} / {1}") -f $label, $CompileLog)
         }
 
         Log ("{0} compiled: {1} bytes" -f $label, (Get-Item $output).Length)
@@ -197,7 +198,7 @@ try {
             $asm = [System.Reflection.AssemblyName]::GetAssemblyName($output)
             Log ("{0} assembly: {1}, version {2}" -f $label, $asm.Name, $asm.Version)
         } catch {
-            throw ("{0} 검증 실패: {1}" -f $label, $_.Exception.Message)
+            throw (((Get-AppText 709) + " {0} / {1}") -f $label, $_.Exception.Message)
         }
     }
 
@@ -260,16 +261,16 @@ try {
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host " Steam FSE v0.2.6 PUBLIC 설치 완료" -ForegroundColor Green
+    Write-Host ("SteamFSE v0.2.7 · " + (Get-AppText 710)) -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
-    Write-Host "설정 > 게임 > Xbox 모드/전체 화면 환경"
-    Write-Host "홈 앱 > Steam FSE"
-    Write-Host "시작할 때 Xbox 모드로 진입 > 켬"
+    Write-Host (Get-AppText 711)
+    Write-Host ((Get-AppText 712) + " → Steam FSE")
+    Write-Host (Get-AppText 713)
     Write-Host ""
-    Write-Host "기본 모드: 미디어 없이 시작 상태만 표시합니다." -ForegroundColor Cyan
-    Write-Host "선택: 설치 후 Set-SplashVideo.cmd에서 사용자 MP4를 추가할 수 있습니다." -ForegroundColor Cyan
-    Write-Host "컴파일 로그: $CompileLog" -ForegroundColor DarkGray
+    Write-Host (Get-AppText 714) -ForegroundColor Cyan
+    Write-Host ((Get-AppText 715) + " Set-SplashVideo.cmd") -ForegroundColor Cyan
+    Write-Host ((Get-AppText 716) + " $CompileLog") -ForegroundColor DarkGray
 
 } catch {
     if ($BuildRoot -and (Test-Path -LiteralPath $BuildRoot)) {
@@ -277,9 +278,9 @@ try {
     }
     Log ("ERROR: {0}" -f $_.Exception.Message)
     Write-Host ""
-    Write-Host "설치 실패: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host ((Get-AppText 717) + " $($_.Exception.Message)") -ForegroundColor Red
     Write-Host ""
-    Write-Host "다음 두 파일을 보내주시면 정확한 실패 지점을 확인할 수 있습니다:" -ForegroundColor Yellow
+    Write-Host (Get-AppText 718) -ForegroundColor Yellow
     Write-Host " - SteamFSE_Install.log"
     Write-Host " - SteamFSE_Compile.log"
     exit 1

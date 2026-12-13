@@ -337,7 +337,7 @@ namespace SteamFSE
                     Color.FromRgb(200, 200, 200));
 
             statusBaseText = new TextBlock();
-            statusBaseText.Text = "Starting Steam";
+            statusBaseText.Text = AppLang.StartText;
             statusBaseText.FontFamily = statusFont;
             statusBaseText.FontSize = 18.0;
             statusBaseText.FontWeight = FontWeights.Normal;
@@ -1633,4 +1633,26 @@ namespace SteamFSE
                 cacheMissCount.ToString());
         }
     }
+}
+
+internal static class AppLang
+{
+    internal static readonly string[] Names = new string[] {"Auto · Windows", "한국어", "English", "日本語", "简体中文", "Español", "Português (BR)", "Deutsch", "Français"};
+    static readonly string[] Codes = new string[] {"ko", "en", "ja", "zh", "es", "pt", "de", "fr"};
+    static string FileName { get { return System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "SteamFSE.Language.txt"); } }
+    internal static readonly int Saved = Load();
+    static int Load() {
+        try { return 1 + System.Array.IndexOf(Codes,System.IO.File.ReadAllText(FileName).Trim()); }
+        catch { return 0; }
+    }
+    internal static int Resolve(int selected, string culture) {
+        int i = selected > 0 && selected <= Codes.Length ? selected-1 : System.Array.IndexOf(Codes,culture);
+        return i < 0 ? 1 : i;
+    }
+    internal static int Index = Resolve(Saved,System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+    internal static string Save(int selected) {
+        System.IO.File.WriteAllText(FileName, selected == 0 ? "auto" : Codes[selected-1]);
+        return (new string[] {"앱을 완전히 종료한 뒤 다시 실행하면 적용됩니다.", "Exit the app fully and reopen it to apply.", "アプリを完全に終了して再起動してください。", "请完全退出应用后重新打开。", "Cierre la aplicación por completo y vuelva a abrirla.", "Feche o aplicativo completamente e abra-o novamente.", "App vollständig beenden und neu öffnen.", "Quittez complètement l’application et relancez-la."})[Resolve(selected,System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName)];
+    }
+    internal static readonly string StartText = (new string[] {"Steam 시작 중", "Starting Steam", "Steam を起動中", "正在启动 Steam", "Iniciando Steam", "Iniciando Steam", "Steam wird gestartet", "Démarrage de Steam"})[Index];
 }

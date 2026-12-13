@@ -4,8 +4,8 @@
 
 [한국어](README_KO.md) · [English](README.md) · [日本語](README.ja.md) · **简体中文** · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **文档更新 · 2026-12-13**  
-> 应用介绍和入门指南现提供八种语言。应用界面和安装包保持不变。
+> **v0.2.7 · 2026-12-13**  
+> 应用现支持 8 种语言，默认跟随 Windows 显示语言。在`Language.cmd`中更改后，请完全退出并重新打开应用。
 
 # SteamFSE
 
@@ -16,7 +16,7 @@
 > [!WARNING]
 > **安装和使用本软件的责任由安装者本人承担。** 这是非官方工具。请先备份数据和设置。
 
-**[下载 · v0.2.6 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip)** · [详细指南 · English](README.md)
+**[下载 · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [详细指南 · English](README.md)
 
 ## 快速入门
 
@@ -30,4 +30,4 @@
 
 卸载前先将主页应用切回 Xbox 或其他启动器，再运行 `Uninstall-SteamFSE.cmd`。
 
-[RELEASE NOTES](RELEASE_NOTES_v0.2.6.md) · [MIT](LICENSE)
+[RELEASE NOTES](RELEASE_NOTES_v0.2.7.md) · [MIT](LICENSE)

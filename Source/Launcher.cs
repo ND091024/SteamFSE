@@ -78,7 +78,7 @@ namespace SteamFSE
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(RuntimeLog));
-                Log("SteamFSE v0.2.6 PUBLIC process started.");
+                Log("SteamFSE v0.2.7 PUBLIC process started.");
                 BootstrapVisibility.RestoreRecorded(Log);
 
                 using (EventWaitHandle activateEvent =

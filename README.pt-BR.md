@@ -4,8 +4,8 @@
 
 [한국어](README_KO.md) · [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · **Português (BR)** · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **Atualização da documentação · 2026-12-13**  
-> A apresentação e o guia de início estão disponíveis em oito idiomas. A interface e os arquivos para download continuam iguais.
+> **v0.2.7 · 2026-12-13**  
+> O app aceita 8 idiomas e usa o idioma do Windows por padrão. Altere em `Language.cmd`, feche o app por completo e abra-o novamente.
 
 # SteamFSE
 
@@ -16,7 +16,7 @@ Requer Windows 11 x64 24H2 (compilação 26100) ou posterior com modo Xbox dispo
 > [!WARNING]
 > **A instalação e o uso são de responsabilidade de quem instala o programa.** Ferramenta não oficial. Faça backup dos dados e das configurações antes de começar.
 
-**[Baixar · v0.2.6 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip)** · [Guia completo · English](README.md)
+**[Baixar · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guia completo · English](README.md)
 
 ## Primeiros passos
 
@@ -30,4 +30,4 @@ O pacote não inclui vídeos. Para adicionar um MP4 que você tenha permissão p
 
 Antes de executar `Uninstall-SteamFSE.cmd`, selecione o Xbox ou outro aplicativo inicial.
 
-[RELEASE NOTES](RELEASE_NOTES_v0.2.6.md) · [MIT](LICENSE)
+[RELEASE NOTES](RELEASE_NOTES_v0.2.7.md) · [MIT](LICENSE)

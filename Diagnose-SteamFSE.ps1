@@ -1,4 +1,5 @@
-﻿$out = Join-Path $PSScriptRoot ("SteamFSE_Diagnose_{0}.txt" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
+﻿. "$PSScriptRoot\Strings.ps1"
+$out = Join-Path $PSScriptRoot ("SteamFSE_Diagnose_{0}.txt" -f (Get-Date -Format "yyyyMMdd_HHmmss"))
 
 "=== SteamFSE Diagnose ===" | Out-File $out -Encoding utf8
 ("Time: " + (Get-Date)) | Out-File $out -Append -Encoding utf8
@@ -30,7 +31,7 @@ try {
     $_.Exception.Message | Out-File $out -Append -Encoding utf8
 }
 
-Write-Host "진단 파일 생성 완료: $out" -ForegroundColor Green
+Write-Host ((Get-AppText 701) + " $out") -ForegroundColor Green
 
 
 "`n--- SteamFSE BootSplash log ---" | Out-File $out -Append -Encoding utf8
@@ -44,6 +45,6 @@ if (Test-Path $bootLog) {
 $runtime = Join-Path (Join-Path $env:LOCALAPPDATA "SteamFSE") "SteamFSE_Runtime.log"
 if (Test-Path -LiteralPath $runtime) {
     "`n--- Recent SteamFSE focus recovery ---" | Out-File $out -Append -Encoding utf8
-    Get-Content -LiteralPath $runtime -Tail 400 | Select-String 'FocusRecovery|GameExitFocus|Secondary FSE activation|BootTiming|v0.2.6 PUBLIC' |
+    Get-Content -LiteralPath $runtime -Tail 400 | Select-String 'FocusRecovery|GameExitFocus|Secondary FSE activation|BootTiming|v0.2.7 PUBLIC' |
         ForEach-Object { $_.Line } | Out-File $out -Append -Encoding utf8
 }

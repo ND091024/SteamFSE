@@ -4,8 +4,8 @@
 
 [한국어](README_KO.md) · [English](README.md) · **日本語** · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **ドキュメント更新 · 2026-12-13**  
-> アプリの紹介と導入ガイドが8言語に対応しました。アプリの表示言語と配布ファイルに変更はありません。
+> **v0.2.7 · 2026-12-13**  
+> アプリが8言語に対応しました。既定は Windows の表示言語です。`Language.cmd`で変更後、アプリを完全に終了して再起動してください。
 
 # SteamFSE
 
@@ -16,7 +16,7 @@ Xbox モードが使える Windows 11 x64 24H2（ビルド 26100）以降が必�
 > [!WARNING]
 > **インストールと使用はご自身の責任で行ってください。** 非公式ツールです。事前にデータと設定をバックアップしてください。
 
-**[ダウンロード · v0.2.6 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip)** · [詳細ガイド · English](README.md)
+**[ダウンロード · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [詳細ガイド · English](README.md)
 
 ## 導入手順
 
@@ -30,4 +30,4 @@ Xbox モードが使える Windows 11 x64 24H2（ビルド 26100）以降が必�
 
 削除する前にホームアプリを Xbox などに戻し、`Uninstall-SteamFSE.cmd` を実行します。
 
-[RELEASE NOTES](RELEASE_NOTES_v0.2.6.md) · [MIT](LICENSE)
+[RELEASE NOTES](RELEASE_NOTES_v0.2.7.md) · [MIT](LICENSE)
