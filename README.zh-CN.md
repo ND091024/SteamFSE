@@ -1,0 +1,33 @@
+<p align="center">
+  <img src="Assets/readme-banner.png" width="100%" alt="SteamFSE">
+</p>
+
+[한국어](README_KO.md) · [English](README.md) · [日本語](README.ja.md) · **简体中文** · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+> **文档更新 · 2026-12-13**  
+> 应用介绍和入门指南现提供八种语言。应用界面和安装包保持不变。
+
+# SteamFSE
+
+在 Windows 11 的 Xbox 模式下直接启动 Steam 大屏幕模式。
+
+需要支持 Xbox 模式的 Windows 11 x64 24H2（内部版本 26100）或更高版本。请先登录一次 Steam。此操作会更改主页应用。
+
+> [!WARNING]
+> **安装和使用本软件的责任由安装者本人承担。** 这是非官方工具。请先备份数据和设置。
+
+**[下载 · v0.2.6 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip)** · [详细指南 · English](README.md)
+
+## 快速入门
+
+1. 启用 Windows 开发人员模式，将 ZIP 解压到新文件夹，以管理员权限运行 `Install-SteamFSE.cmd`。
+2. 进入“设置 → 游戏 → Xbox 模式”，将主页应用设为 **Steam FSE**，并启用开机进入 Xbox 模式。
+3. 关闭 Steam 自身的开机启动选项以避免重复启动，然后重启 Windows。
+
+## 故障处理
+
+安装包不含视频。如需使用有权使用的 MP4，请安装 FFmpeg 并运行 `Set-SplashVideo.cmd`。退出游戏后若仍黑屏，等待约 15 秒，再运行 `Recover-Steam-Big-Picture.cmd`。
+
+卸载前先将主页应用切回 Xbox 或其他启动器，再运行 `Uninstall-SteamFSE.cmd`。
+
+[RELEASE NOTES](RELEASE_NOTES_v0.2.6.md) · [MIT](LICENSE)

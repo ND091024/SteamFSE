@@ -2,11 +2,19 @@
   <img src="Assets/readme-banner.png" width="100%" alt="SteamFSE">
 </p>
 
+**한국어** · [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+> **문서 업데이트 · 2026-12-13**  
+> 앱 소개와 시작 안내를 8개 언어로 제공합니다. 앱 화면과 설치 파일은 그대로입니다.
+
 # SteamFSE v0.2.6
 
 SteamFSE는 Windows 11 Xbox 모드(전체 화면 환경, FSE)에서 홈 앱으로 등록해 Steam 빅픽처를 바로 시작하는 경량 런처입니다.
 
-[공개판 ZIP 다운로드](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.6_PUBLIC_SHA256.txt) · [릴리스 노트](RELEASE_NOTES_v0.2.6.md) · [English](README.md)
+[공개판 ZIP 다운로드](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.6_PUBLIC_SHA256.txt) · [릴리스 노트](RELEASE_NOTES_v0.2.6.md)
+
+> [!WARNING]
+> **설치 및 사용에 대한 책임은 설치자 본인에게 있습니다.** 비공식 도구입니다. 설치 전 중요한 데이터와 기존 설정을 백업하세요.
 
 ## v0.2.6 변경 사항
 

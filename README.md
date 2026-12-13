@@ -2,11 +2,19 @@
   <img src="Assets/readme-banner.png" width="100%" alt="SteamFSE">
 </p>
 
+[한국어](README_KO.md) · **English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
+
+> **Documentation update · 2026-12-13**  
+> The overview and setup guide are now available in eight languages. The app interface and downloads are unchanged.
+
 # SteamFSE
 
 A lightweight Windows 11 Full Screen Experience (FSE / Xbox Mode) home launcher that starts Steam in Big Picture and then stays out of the way.
 
-**v0.2.6** · [Download the public ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.6_PUBLIC_SHA256.txt) · [Release notes](RELEASE_NOTES_v0.2.6.md) · [한국어](README_KO.md)
+**v0.2.6** · [Download the public ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.6_PUBLIC.zip) · [SHA-256](https://github.com/ND091024/SteamFSE/blob/main/downloads/SteamFSE_v0.2.6_PUBLIC_SHA256.txt) · [Release notes](RELEASE_NOTES_v0.2.6.md)
+
+> [!WARNING]
+> **You are responsible for installing and using this software.** This is an unofficial utility. Back up your data and settings first.
 
 ## What's new
 
