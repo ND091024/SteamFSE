@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Assets/readme-banner.png" width="100%" alt="SteamFSE">
+</p>
+
 # SteamFSE
 
 A lightweight Windows 11 Full Screen Experience (FSE / Xbox Mode) home launcher that starts Steam in Big Picture and then stays out of the way.

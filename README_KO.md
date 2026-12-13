@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Assets/readme-banner.png" width="100%" alt="SteamFSE">
+</p>
+
 # SteamFSE v0.2.6
 
 SteamFSE는 Windows 11 Xbox 모드(전체 화면 환경, FSE)에서 홈 앱으로 등록해 Steam 빅픽처를 바로 시작하는 경량 런처입니다.
