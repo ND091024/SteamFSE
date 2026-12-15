@@ -16,7 +16,7 @@
 > [!WARNING]
 > **安装和使用本软件的责任由安装者本人承担。** 这是非官方工具。请先备份数据和设置。
 
-**[下载 · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [详细指南 · English](README.md)
+**[下载 · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [详细指南 · English](README.md)
 
 ## 快速入门
 

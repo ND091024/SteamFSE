@@ -16,7 +16,7 @@ Windows 11 x64 24H2 (build 26100) ou ultérieur avec le mode Xbox disponible. Co
 > [!WARNING]
 > **Vous assumez la responsabilité de l’installation et de l’utilisation du logiciel.** Cet outil est indépendant. Sauvegardez vos données et vos réglages avant de commencer.
 
-**[Télécharger · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guide complet · English](README.md)
+**[Télécharger · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guide complet · English](README.md)
 
 ## Premiers pas
 

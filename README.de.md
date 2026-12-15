@@ -16,7 +16,7 @@ Voraussetzung ist Windows 11 x64 ab 24H2 (Build 26100) mit verfügbarem Xbox-Mod
 > [!WARNING]
 > **Installation und Nutzung erfolgen auf eigene Verantwortung.** Inoffizielles Hilfsprogramm. Sichern Sie zuerst Ihre Daten und Einstellungen.
 
-**[Download · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [Ausführliche Anleitung · English](README.md)
+**[Download · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [Ausführliche Anleitung · English](README.md)
 
 ## Einrichtung
 

@@ -16,7 +16,7 @@ Xbox モードが使える Windows 11 x64 24H2（ビルド 26100）以降が必�
 > [!WARNING]
 > **インストールと使用はご自身の責任で行ってください。** 非公式ツールです。事前にデータと設定をバックアップしてください。
 
-**[ダウンロード · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [詳細ガイド · English](README.md)
+**[ダウンロード · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [詳細ガイド · English](README.md)
 
 ## 導入手順
 

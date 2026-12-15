@@ -16,7 +16,7 @@ Requiere Windows 11 x64 24H2 (compilación 26100) o posterior con modo Xbox disp
 > [!WARNING]
 > **La instalación y el uso son responsabilidad de quien instala el programa.** Herramienta no oficial. Guarda una copia de tus datos y ajustes antes de empezar.
 
-**[Descargar · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/raw/refs/heads/main/downloads/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guía completa · English](README.md)
+**[Descargar · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guía completa · English](README.md)
 
 ## Primeros pasos
 
