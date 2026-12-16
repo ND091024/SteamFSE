@@ -49,6 +49,6 @@ assert not re.search('@[A-Z]+@',s)
 if os.name=='nt':
  csc=os.environ['WINDIR']+r'\Microsoft.NET\Framework64\v4.0.30319\csc.exe'
  exe=out/name
- subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:Microsoft.CSharp.dll','/resource:out/payload.zip,payload','/out:'+str(exe)]+(['/win32icon:'+icon] if icon else [])+['out/Setup.cs'],check=True)
+ subprocess.run([csc,'/nologo','/target:winexe','/platform:x64','/optimize+','/codepage:65001','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:Microsoft.CSharp.dll','/resource:'+str(archive.resolve())+',payload','/out:'+str(exe)]+(['/win32icon:'+str(P(icon).resolve())] if icon else [])+[str((out/'Setup.cs').resolve())],check=True)
  subprocess.run([str(exe),'--verify'],check=True,timeout=90)
  (out/'SHA256SUMS.txt').write_bytes((hashlib.sha256(exe.read_bytes()).hexdigest()+'  '+name+'\n').encode())

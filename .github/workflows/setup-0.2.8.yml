@@ -22,7 +22,7 @@ jobs:
           )
           python setup/package.py || exit /b 1
       - uses: actions/upload-artifact@v4
-        if: github.event.before == 'ea56f9fdccd351123cbac0f41e2de0f69f2152b2'
+        if: github.event.before == 'f650fff9a28899904bb26024f14482402fa3f25f'
         with:
           name: setup-0.2.8
           path: |
@@ -33,7 +33,7 @@ jobs:
   release:
     needs: verify
     runs-on: ubuntu-latest
-    if: github.event.before == 'ea56f9fdccd351123cbac0f41e2de0f69f2152b2' && github.event.head_commit.message == 'Release SteamFSE v0.2.8 Setup' && github.repository == 'ND091024/SteamFSE' && github.ref == 'refs/heads/main'
+    if: github.event.before == 'f650fff9a28899904bb26024f14482402fa3f25f' && github.event.head_commit.message == 'Release SteamFSE v0.2.8 Setup' && github.repository == 'ND091024/SteamFSE' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     steps:
