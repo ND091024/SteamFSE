@@ -4,7 +4,7 @@
 
 [한국어](README_KO.md) · [English](README.md) · [日本語](README.ja.md) · **简体中文** · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **v0.2.7 · 2026-12-13**  
+> **v0.2.8 · 2026-12-16**  
 > 应用现支持 8 种语言，默认跟随 Windows 显示语言。在`Language.cmd`中更改后，请完全退出并重新打开应用。
 
 # SteamFSE
@@ -16,11 +16,11 @@
 > [!WARNING]
 > **安装和使用本软件的责任由安装者本人承担。** 这是非官方工具。请先备份数据和设置。
 
-**[下载 · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [详细指南 · English](README.md)
+**[下载 · v0.2.8 Setup.exe](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SteamFSE_Setup_v0.2.8.exe)** · [详细指南 · English](README.md) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SHA256SUMS.txt)
 
 ## 快速入门
 
-1. 启用 Windows 开发人员模式，将 ZIP 解压到新文件夹，以管理员权限运行 `Install-SteamFSE.cmd`。
+1. 退出应用和游戏，然后运行安装程序。 `SteamFSE_Setup_v0.2.8.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
 2. 进入“设置 → 游戏 → Xbox 模式”，将主页应用设为 **Steam FSE**，并启用开机进入 Xbox 模式。
 3. 关闭 Steam 自身的开机启动选项以避免重复启动，然后重启 Windows。
 
@@ -30,4 +30,4 @@
 
 卸载前先将主页应用切回 Xbox 或其他启动器，再运行 `Uninstall-SteamFSE.cmd`。
 
-[RELEASE NOTES](RELEASE_NOTES_v0.2.7.md) · [MIT](LICENSE)
+[RELEASE NOTES](RELEASE_NOTES_v0.2.8.md) · [MIT](LICENSE)

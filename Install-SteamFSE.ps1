@@ -4,8 +4,8 @@ $ErrorActionPreference = "Stop"
 $PackageName = "SteamFSE.Home"
 $SourceRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $InstallRoot = Join-Path $env:LOCALAPPDATA "SteamFSE"
-$Log = Join-Path $SourceRoot "SteamFSE_Install.log"
-$CompileLog = Join-Path $SourceRoot "SteamFSE_Compile.log"
+$Log = Join-Path $env:LOCALAPPDATA "SteamFSE_Install.log"
+$CompileLog = Join-Path $env:LOCALAPPDATA "SteamFSE_Compile.log"
 
 function Log($Text) {
     $line = ("[{0}] {1}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Text)
@@ -80,7 +80,7 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.7 PUBLIC installation started."
+    Log "SteamFSE v0.2.8 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
@@ -159,6 +159,9 @@ try {
     Copy-Item (Join-Path $SourceRoot "Assets") $InstallRoot -Recurse
     Copy-Item (Join-Path $SourceRoot "Public") $InstallRoot -Recurse
 
+    if (Test-Path -LiteralPath (Join-Path $SourceRoot "Tools")) {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot "Tools") -Destination $InstallRoot -Recurse -ErrorAction Stop
+    }
     $launcher = Join-Path $InstallRoot "Launcher.exe"
     $launcherSource = Join-Path $InstallRoot "Launcher.cs"
     $bootSplash = Join-Path $InstallRoot "BootSplash.exe"
@@ -261,7 +264,7 @@ try {
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host ("SteamFSE v0.2.7 · " + (Get-AppText 710)) -ForegroundColor Green
+    Write-Host ("SteamFSE v0.2.8 · " + (Get-AppText 710)) -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
     Write-Host (Get-AppText 711)

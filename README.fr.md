@@ -4,7 +4,7 @@
 
 [한국어](README_KO.md) · [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · **Français**
 
-> **v0.2.7 · 2026-12-13**  
+> **v0.2.8 · 2026-12-16**  
 > L’application prend en charge 8 langues et suit Windows par défaut. Modifiez la langue dans `Language.cmd`, quittez complètement l’application et relancez-la.
 
 # SteamFSE
@@ -16,11 +16,11 @@ Windows 11 x64 24H2 (build 26100) ou ultérieur avec le mode Xbox disponible. Co
 > [!WARNING]
 > **Vous assumez la responsabilité de l’installation et de l’utilisation du logiciel.** Cet outil est indépendant. Sauvegardez vos données et vos réglages avant de commencer.
 
-**[Télécharger · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guide complet · English](README.md)
+**[Télécharger · v0.2.8 Setup.exe](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SteamFSE_Setup_v0.2.8.exe)** · [Guide complet · English](README.md) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SHA256SUMS.txt)
 
 ## Premiers pas
 
-1. Activez le mode développeur de Windows. Décompressez le ZIP dans un nouveau dossier et lancez `Install-SteamFSE.cmd` avec les droits administrateur.
+1. Fermez l’application et les jeux, puis lancez le programme d’installation. `SteamFSE_Setup_v0.2.8.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
 2. Dans Paramètres → Jeux → Mode Xbox, choisissez **Steam FSE** comme application d’accueil et activez le démarrage en mode Xbox.
 3. Désactivez le lancement automatique de Steam à l’ouverture de session pour éviter un double lancement. Redémarrez Windows.
 
@@ -30,4 +30,4 @@ Aucune vidéo n’est fournie. Pour ajouter votre propre MP4, installez FFmpeg e
 
 Avant de lancer `Uninstall-SteamFSE.cmd`, rétablissez Xbox ou un autre lanceur comme application d’accueil.
 
-[RELEASE NOTES](RELEASE_NOTES_v0.2.7.md) · [MIT](LICENSE)
+[RELEASE NOTES](RELEASE_NOTES_v0.2.8.md) · [MIT](LICENSE)

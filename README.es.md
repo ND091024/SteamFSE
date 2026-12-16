@@ -4,7 +4,7 @@
 
 [한국어](README_KO.md) · [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · **Español** · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **v0.2.7 · 2026-12-13**  
+> **v0.2.8 · 2026-12-16**  
 > La aplicación admite 8 idiomas y usa el de Windows por defecto. Cámbielo en `Language.cmd`, cierre la aplicación por completo y vuelva a abrirla.
 
 # SteamFSE
@@ -16,11 +16,11 @@ Requiere Windows 11 x64 24H2 (compilación 26100) o posterior con modo Xbox disp
 > [!WARNING]
 > **La instalación y el uso son responsabilidad de quien instala el programa.** Herramienta no oficial. Guarda una copia de tus datos y ajustes antes de empezar.
 
-**[Descargar · v0.2.7 ZIP](https://github.com/ND091024/SteamFSE/releases/download/v0.2.7/SteamFSE_v0.2.7_PUBLIC.zip)** · [Guía completa · English](README.md)
+**[Descargar · v0.2.8 Setup.exe](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SteamFSE_Setup_v0.2.8.exe)** · [Guía completa · English](README.md) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SHA256SUMS.txt)
 
 ## Primeros pasos
 
-1. Activa el modo de desarrollador de Windows, extrae el ZIP en una carpeta nueva y ejecuta `Install-SteamFSE.cmd` con permisos de administrador.
+1. Cierra la aplicación y los juegos y ejecuta el instalador. `SteamFSE_Setup_v0.2.8.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
 2. En Configuración → Juegos → Modo Xbox, selecciona **Steam FSE** como aplicación de inicio y activa el arranque en modo Xbox.
 3. Desactiva el inicio automático de Steam para evitar que se abra dos veces y reinicia Windows.
 
@@ -30,4 +30,4 @@ No se incluyen vídeos. Para añadir un MP4 que tengas derecho a usar, instala F
 
 Antes de ejecutar `Uninstall-SteamFSE.cmd`, vuelve a elegir Xbox u otro lanzador como aplicación de inicio.
 
-[RELEASE NOTES](RELEASE_NOTES_v0.2.7.md) · [MIT](LICENSE)
+[RELEASE NOTES](RELEASE_NOTES_v0.2.8.md) · [MIT](LICENSE)
