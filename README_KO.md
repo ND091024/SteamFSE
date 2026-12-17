@@ -4,14 +4,16 @@
 
 **한국어** · [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **v0.2.8 · 2026-12-16**  
+> **v0.2.9 · 2026-12-17**  
+> Steam이나 빅픽처를 닫으면 자동으로 다시 열지 않습니다. 비정상 종료 시에도 동일합니다. 게임이 없을 때만 기존 전체 화면 빅픽처 창의 포커스를 주기적으로 확인합니다. 다시 열려면 Steam에서 빅픽처를 실행하거나 `Tools\Recover-Steam-Big-Picture.cmd`를 사용하세요. 다음 FSE 로그인 시에는 정상적으로 자동 시작합니다.
+>
 > 앱 화면이 8개 언어를 지원합니다. 기본값은 Windows 표시 언어입니다. `Language.cmd`에서 변경한 뒤 앱을 완전히 종료하고 다시 실행하세요.
 
-# SteamFSE v0.2.8
+# SteamFSE v0.2.9
 
 SteamFSE는 Windows 11 Xbox 모드(전체 화면 환경, FSE)에서 홈 앱으로 등록해 Steam 빅픽처를 바로 시작하는 경량 런처입니다.
 
-[공개판 Setup.exe 다운로드](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SteamFSE_Setup_v0.2.8.exe) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SHA256SUMS.txt) · [릴리스 노트](RELEASE_NOTES_v0.2.8.md)
+[공개판 Setup.exe 다운로드](https://github.com/ND091024/SteamFSE/releases/download/v0.2.9/SteamFSE_Setup_v0.2.9.exe) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.9/SHA256SUMS.txt) · [릴리스 노트](RELEASE_NOTES_v0.2.9.md)
 
 > [!WARNING]
 > **설치 및 사용에 대한 책임은 설치자 본인에게 있습니다.** 비공식 도구입니다. 설치 전 중요한 데이터와 기존 설정을 백업하세요.
@@ -28,7 +30,7 @@ SteamFSE는 Windows 11 Xbox 모드(전체 화면 환경, FSE)에서 홈 앱으�
 Windows 11 24H2(빌드 26100) 이상 x64 환경에 Steam이 설치되어 있고 Xbox 모드/FSE를 사용할 수 있어야 합니다. 이전 버전은 ONEXPLAYER X2 Mini Pro에서 테스트했으며 기기와 Windows 버전에 따라 동작이 달라질 수 있습니다.
 
 1. Windows Developer Mode → ON
-2. 앱과 게임을 종료한 뒤 설치 파일을 실행하세요. `SteamFSE_Setup_v0.2.8.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
+2. 앱과 게임을 종료한 뒤 설치 파일을 실행하세요. `SteamFSE_Setup_v0.2.9.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
 3. **설정 → 게임 → Xbox 모드/전체 화면 환경**에서 홈 앱을 **Steam FSE**로 바꾸고, 시작 시 Xbox 모드로 진입을 켭니다.
 4. Steam 설정에서 **컴퓨터 시작 시 Steam 실행**을 끈 뒤 재부팅합니다.
 

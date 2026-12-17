@@ -1,8 +1,8 @@
 from pathlib import Path as P
 import hashlib,zipfile,subprocess,os,sys,re
 kind='steam'
-name='SteamFSE_Setup_v0.2.8.exe'
-num='0.2.8.0'
+name='SteamFSE_Setup_v0.2.9.exe'
+num='0.2.9.0'
 out=P('out');out.mkdir(exist_ok=True)
 archive=out/'payload.zip'
 files={}
@@ -43,7 +43,7 @@ with zipfile.ZipFile(archive,'w',8) as z:
 with zipfile.ZipFile(archive) as z:
  assert z.testzip() is None and all(z.read(k)==v.read_bytes() for k,v in files.items())
 s=P('setup/Setup.cs').read_text(encoding='utf8')
-for key,value in dict(EXTRA=extra,FINISH=finish,HINT=hint,CHECK=check,INSTALL=install,HOME=home,BASE=base,LOG=log,NUM=num,TITLE='SteamFSE v0.2.8',ID=kind,DIGEST=hashlib.sha256(archive.read_bytes()).hexdigest()).items():s=s.replace('@'+key+'@',value)
+for key,value in dict(EXTRA=extra,FINISH=finish,HINT=hint,CHECK=check,INSTALL=install,HOME=home,BASE=base,LOG=log,NUM=num,TITLE='SteamFSE v0.2.9',ID=kind,DIGEST=hashlib.sha256(archive.read_bytes()).hexdigest()).items():s=s.replace('@'+key+'@',value)
 assert not re.search('@[A-Z]+@',s)
 (out/'Setup.cs').write_text(s,encoding='utf-8-sig')
 if os.name=='nt':

@@ -80,7 +80,7 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.8 PUBLIC installation started."
+    Log "SteamFSE v0.2.9 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
@@ -264,7 +264,7 @@ try {
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host ("SteamFSE v0.2.8 · " + (Get-AppText 710)) -ForegroundColor Green
+    Write-Host ("SteamFSE v0.2.9 · " + (Get-AppText 710)) -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
     Write-Host (Get-AppText 711)

@@ -4,14 +4,16 @@
 
 [한국어](README_KO.md) · **English** · [日本語](README.ja.md) · [简体中文](README.zh-CN.md) · [Español](README.es.md) · [Português (BR)](README.pt-BR.md) · [Deutsch](README.de.md) · [Français](README.fr.md)
 
-> **v0.2.8 · 2026-12-16**  
+> **v0.2.9 · 2026-12-17**  
+> Steam and Big Picture stay closed after you exit, including after a crash. While no game is running, SteamFSE periodically checks focus on the existing full-screen Big Picture window. Reopen Big Picture manually or use `Tools\Recover-Steam-Big-Picture.cmd`. The next FSE sign-in starts Steam as usual.
+>
 > The app now supports 8 languages. It follows Windows by default. Change the language in `Language.cmd`, then exit fully and reopen.
 
 # SteamFSE
 
 A lightweight Windows 11 Full Screen Experience (FSE / Xbox Mode) home launcher that starts Steam in Big Picture and then stays out of the way.
 
-**v0.2.8** · [Download the public Setup.exe](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SteamFSE_Setup_v0.2.8.exe) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.8/SHA256SUMS.txt) · [Release notes](RELEASE_NOTES_v0.2.8.md)
+**v0.2.9** · [Download the public Setup.exe](https://github.com/ND091024/SteamFSE/releases/download/v0.2.9/SteamFSE_Setup_v0.2.9.exe) · [SHA-256](https://github.com/ND091024/SteamFSE/releases/download/v0.2.9/SHA256SUMS.txt) · [Release notes](RELEASE_NOTES_v0.2.9.md)
 
 > [!WARNING]
 > **You are responsible for installing and using this software.** This is an unofficial utility. Back up your data and settings first.
@@ -34,7 +36,7 @@ Earlier builds were tested on the ONEXPLAYER X2 Mini Pro. Results can vary acros
 ## Install or upgrade
 
 1. Windows Developer Mode → ON
-2. Exit the app and games and run the installer. `SteamFSE_Setup_v0.2.8.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
+2. Exit the app and games and run the installer. `SteamFSE_Setup_v0.2.9.exe` · Windows Developer Mode **ON** · Tools → `%LOCALAPPDATA%\SteamFSE\Tools`
 3. In **Settings → Gaming → Xbox Mode / Full Screen Experience**, select **Steam FSE** as the home app and enable startup into Xbox Mode.
 4. To avoid a parallel Steam launch, turn off **Run Steam when my computer starts** in Steam settings. Restart Windows.
 
