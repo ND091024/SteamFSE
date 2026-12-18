@@ -36,6 +36,28 @@ namespace SteamFSE
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args.Length == 1 && args[0] == "--check-launcher")
+            {
+                Environment.ExitCode = 1;
+                try
+                {
+                    using (Process self = Process.GetCurrentProcess())
+                    using (var probe = OpenProcess(0x00100000, false, self.Id))
+                    {
+                        if (probe.IsInvalid || WaitForSingleObject(probe, 0) != 258) return;
+                    }
+                    if (!GameExitFocus.CheckIntervals()) return;
+                    var gate = new IdleGate();
+                    IntPtr w = new IntPtr(7);
+                    if (gate.Ready(0,w,IntPtr.Zero) || !gate.Ready(4000,w,IntPtr.Zero) ||
+                        gate.Ready(9000,IntPtr.Zero,IntPtr.Zero)) return;
+                    if (SteamController.IsPictureCaption("Steam") ||
+                        !SteamController.IsPictureCaption("Steam Big Picture")) return;
+                    Environment.ExitCode = 0;
+                }
+                catch { Environment.ExitCode = 2; }
+                return;
+            }
             if ((args.Length == 1 && args[0] == "--recover-big-picture") ||
                 String.Equals(Path.GetFileNameWithoutExtension(System.Reflection.Assembly.GetExecutingAssembly().Location),
                     "Recover-Steam-Big-Picture", StringComparison.OrdinalIgnoreCase))
@@ -78,7 +100,7 @@ namespace SteamFSE
                 }
 
                 Directory.CreateDirectory(Path.GetDirectoryName(RuntimeLog));
-                Log("SteamFSE v0.2.9 PUBLIC process started.");
+                Log("SteamFSE v0.2.10 PUBLIC process started.");
                 BootstrapVisibility.RestoreRecorded(Log);
 
                 using (EventWaitHandle activateEvent =
@@ -390,19 +412,84 @@ namespace SteamFSE
             }
         }
 
+        // Cache only a wait right, never a full-access handle to Steam.
+        [DllImport("kernel32.dll")]
+        private static extern Microsoft.Win32.SafeHandles.SafeWaitHandle OpenProcess(
+            uint access, bool inherit, int pid);
+        [DllImport("kernel32.dll")]
+        private static extern uint WaitForSingleObject(
+            Microsoft.Win32.SafeHandles.SafeWaitHandle handle, uint milliseconds);
+
+        private sealed class SteamWatch
+        {
+            private Microsoft.Win32.SafeHandles.SafeWaitHandle handle;
+            private int pid;
+            internal int Poll()
+            {
+                if (handle != null)
+                {
+                    if (!handle.IsInvalid && WaitForSingleObject(handle, 0) == 258) return pid;
+                    handle.Dispose();
+                    handle = null;
+                }
+                pid = SteamController.SteamPid();
+                if (pid != 0) handle = OpenProcess(0x00100000, false, pid);
+                return pid;
+            }
+        }
+
+        // One aggregate per minute on the existing thread. No sampling timer.
+        private sealed class Usage
+        {
+            private readonly Stopwatch timer = Stopwatch.StartNew();
+            private long previous, next;
+            private double cpu, high;
+            private bool initialized;
+            internal void Sample(string state)
+            {
+                long now = timer.ElapsedMilliseconds;
+                if (now < next) return;
+                next = now + 60000;
+                try
+                {
+                    using (Process self = Process.GetCurrentProcess())
+                    {
+                        double current = self.TotalProcessorTime.TotalMilliseconds;
+                        if (initialized && now > previous)
+                        {
+                            double pct = Math.Max(0.0, current - cpu) * 100.0 /
+                                (now - previous) / Environment.ProcessorCount;
+                            high = Math.Max(high, pct);
+                            Log(String.Format(System.Globalization.CultureInfo.InvariantCulture,
+                                "LauncherStats end={0} seconds={1:F1} CPU={2:F4}% maxIntervalCPU={3:F4}% WS={4:F1}MiB peakWS={5:F1}MiB",
+                                state, (now - previous) / 1000.0, pct, high,
+                                self.WorkingSet64 / 1048576.0, self.PeakWorkingSet64 / 1048576.0));
+                        }
+                        cpu = current;
+                        previous = now;
+                        initialized = true;
+                    }
+                }
+                catch { }
+            }
+        }
+
         private static void HeadlessShellLoop(
             EventWaitHandle activateEvent, IntPtr handoffWindow)
         {
             // Only initial startup and the explicit recovery tool may launch Steam.
             // A secondary activation is not proof that the user wants to reopen it.
             GameExitFocus exitFocus = new GameExitFocus(handoffWindow);
+            SteamWatch watch = new SteamWatch();
+            Usage usage = new Usage();
+            usage.Sample("start");
             int lastPid = -1;
             while (true)
             {
                 try
                 {
-                    bool activated = activateEvent.WaitOne(lastPid == 0 ? 3000 : 1000);
-                    int pid = SteamController.SteamPid();
+                    bool activated = activateEvent.WaitOne(lastPid == 0 ? 5000 : exitFocus.Interval);
+                    int pid = watch.Poll();
                     if (pid != lastPid)
                     {
                         if (lastPid != -1) exitFocus = new GameExitFocus(IntPtr.Zero);
@@ -410,6 +497,7 @@ namespace SteamFSE
                         Log(pid == 0 ? "Steam absent. Waiting for user launch." :
                             "Monitoring existing Steam windows. PID=" + pid);
                     }
+                    usage.Sample(pid == 0 ? "closed" : exitFocus.State);
                     if (pid == 0) continue;
                     exitFocus.Tick(activated);
                 }
@@ -465,6 +553,17 @@ namespace SteamFSE
     internal sealed class GameExitFocus
     {
         private uint activeApp;
+        internal int Interval { get { return activeApp != 0 && idleSamples == 0 && !reportedUnknown ? 2000 : 1000; } }
+        internal string State { get { return reportedUnknown ? "unknown" : activeApp != 0 ? "game" : recoveryTick != 0 ? "recovery" : "idle"; } }
+        internal static bool CheckIntervals()
+        {
+            var f = new GameExitFocus(IntPtr.Zero);
+            if (f.Interval != 1000) return false;
+            f.activeApp = 1;
+            if (f.Interval != 2000) return false;
+            f.idleSamples = 1;
+            return f.Interval == 1000;
+        }
         private int idleSamples;
         private int recoveryTick;
         private int focusedSamples;
@@ -603,7 +702,8 @@ namespace SteamFSE
         // synthesis, thread attachment, always-on-top style or mode reset.
         private readonly IdleGate idleGate = new IdleGate();
         private readonly Stopwatch idleClock = Stopwatch.StartNew();
-        private long nextCheck;
+        private long nextCheck, lastTick;
+        private int stable;
         private bool verifiedIdleFocus;
         [StructLayout(LayoutKind.Sequential)]
         private struct GuiState {
@@ -648,21 +748,28 @@ namespace SteamFSE
             long now=idleClock.ElapsedMilliseconds;
             if(now<nextCheck)return;
             if(nextCheck!=0 && now-nextCheck>8000)Program.Log("FocusRecovery Idle: checking after pause.");
-            nextCheck=now+2500;
+            nextCheck=now+1500;
             IntPtr front=GetForegroundWindow();
             // In the common case only inspect the cached foreground window.
             if(front==handoffWindow && front!=IntPtr.Zero && !LostFocus(front,front)){
+                if (stable < 2) stable++;
+                nextCheck = now + (stable >= 2 ? 5000 : 2500);
                 if(verifiedIdleFocus)Program.Log("FocusRecovery Idle: foreground and focus confirmed.");
                 verifiedIdleFocus=false; idleGate.Clear();return;
             }
+            stable=0;
             if(!ForegroundSafe(front,handoffWindow) && !SteamController.IsFullscreenSteamWindow(front)){
+                nextCheck=now+5000;
                 idleGate.Clear();return;
             }
             IntPtr target=handoffWindow;
             uint owner;
             if(!IsSteamWindow(target,out owner) || owner!=handoffPid || !SteamController.IsNamedPicture(target) || !SteamController.IsFullscreenSteamWindow(target))
                 target=ResolveTarget();
-            if(target==IntPtr.Zero || !SteamController.IsFullscreenSteamWindow(target) ||
+            if(target==IntPtr.Zero) {
+                nextCheck=now+5000; idleGate.Clear(); return;
+            }
+            if(!SteamController.IsFullscreenSteamWindow(target) ||
                !LostFocus(front,target) || !PictureVisible(target)){
                 idleGate.Clear();return;
             }
@@ -681,9 +788,15 @@ namespace SteamFSE
 
         public void Tick(bool activated)
         {
+            long now = idleClock.ElapsedMilliseconds;
+            if (activated || now - lastTick > 3500) {
+                nextCheck=0; stable=0; idleGate.Clear();
+            }
+            lastTick=now;
             uint? sample = SampleGame();
             if (!sample.HasValue)
             {
+                stable=0; nextCheck=0;
                 idleGate.Clear();verifiedIdleFocus=false;
                 idleSamples = 0;
                 recoveryTick = 0;
@@ -697,10 +810,10 @@ namespace SteamFSE
             Observe(sample.Value);
             if(idle && recoveryTick==0)
             {
-                if (activated) nextCheck = 0;
+
                 PeriodicFocus();
             }
-            else {idleGate.Clear();verifiedIdleFocus=false;}
+            else {stable=0;nextCheck=0;idleGate.Clear();verifiedIdleFocus=false;}
         }
 
         private void Observe(uint app)

@@ -80,7 +80,7 @@ function Resolve-Reference($refRoot, $name) {
 
 try {
     Remove-Item $CompileLog -Force -ErrorAction SilentlyContinue
-    Log "SteamFSE v0.2.9 PUBLIC installation started."
+    Log "SteamFSE v0.2.10 PUBLIC installation started."
 
     $os = Get-CimInstance Win32_OperatingSystem
     $build = [int]$os.BuildNumber
@@ -155,7 +155,6 @@ try {
         Copy-Item (Join-Path $SourceRoot $name) $InstallRoot
     }
 
-    # No boot media is needed or copied during installation.
     Copy-Item (Join-Path $SourceRoot "Assets") $InstallRoot -Recurse
     Copy-Item (Join-Path $SourceRoot "Public") $InstallRoot -Recurse
 
@@ -173,6 +172,7 @@ try {
             "/target:winexe",
             "/platform:x64",
             "/optimize+",
+            ("/win32icon:" + (Join-Path $InstallRoot "Assets\SteamFSE.ico")),
             "/utf8output",
             ("/out:{0}" -f $output)
         )
@@ -210,6 +210,13 @@ try {
     Compile-SteamFSEExecutable $launcherSource $launcher "Launcher.exe"
     Compile-SteamFSEExecutable $bootSplashSource $bootSplash "BootSplash.exe"
 
+    $probe = Start-Process -FilePath $launcher -ArgumentList '--check-launcher' -PassThru -Wait
+    if ($probe.ExitCode -ne 0) { throw "Launcher self-check failed ($($probe.ExitCode))" }
+    Log "Public launcher self-check passed."
+
+    foreach ($check in @("Tools\Home.ps1","Tools\Uninstall-SteamFSE.ps1")) {
+        [void][scriptblock]::Create((Get-Content -LiteralPath (Join-Path $InstallRoot $check) -Raw))
+    }
     # Same checked WinEXE with a separate no-argument recovery entry point.
     Copy-Item -LiteralPath $launcher -Destination (Join-Path $InstallRoot "Recover-Steam-Big-Picture.exe") -ErrorAction Stop
 
@@ -242,7 +249,7 @@ try {
         Add-AppxPackage -Register (Join-Path $InstallRoot "AppxManifest.xml") -ForceApplicationShutdown
         Start-Sleep -Milliseconds 700
         $pkg = Get-AppxPackage -Name $PackageName -ErrorAction SilentlyContinue
-        if (-not $pkg) { throw "SteamFSE.Home registration could not be confirmed." }
+        if (!$pkg -or $pkg.Status -ne "Ok" -or $pkg.InstallLocation -ne $InstallRoot -or [version]$pkg.Version -ne [version]"0.2.10.0") { throw "SteamFSE.Home registration could not be confirmed." }
     } catch {
         $failure = $_
         try {
@@ -261,10 +268,38 @@ try {
     }
 
     Log ("Registered: {0}" -f $pkg.PackageFullName)
+    try {
+        $desktop = [Environment]::GetFolderPath('DesktopDirectory')
+        $ws = New-Object -ComObject WScript.Shell
+        $target = Join-Path $InstallRoot 'Tools\Home.ps1'
+        $argsHome = '-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $target + '"'
+        $created = $false
+        foreach ($file in @('SteamFSE.lnk','SteamFSE (Xbox).lnk')) {
+            $path = Join-Path $desktop $file
+            $lnk = $ws.CreateShortcut($path)
+            if ((Test-Path -LiteralPath $path) -and $lnk.Arguments -ne $argsHome) { continue }
+            $lnk.TargetPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+            $lnk.Arguments = $argsHome
+            $lnk.WorkingDirectory = $InstallRoot
+            $lnk.IconLocation = (Join-Path $InstallRoot 'Assets\SteamFSE.ico') + ',0'
+            $lnk.Description = 'SteamFSE | ' + (Get-AppText 711)
+            $lnk.WindowStyle = 7
+            $lnk.Save()
+            if ($ws.CreateShortcut($path).Arguments -ne $argsHome) { throw $path }
+            $created = $true
+            Log "Desktop shortcut verified: $path"
+            break
+        }
+        if (!$created) { throw 'SteamFSE.lnk' }
+    } catch {
+        Log ("Shortcut: " + $_.Exception.Message)
+        Add-Type -AssemblyName System.Windows.Forms
+        [void][Windows.Forms.MessageBox]::Show($_.Exception.Message,'SteamFSE.lnk')
+    }
 
     Write-Host ""
     Write-Host "=============================================" -ForegroundColor Green
-    Write-Host ("SteamFSE v0.2.9 · " + (Get-AppText 710)) -ForegroundColor Green
+    Write-Host ("SteamFSE v0.2.10 · " + (Get-AppText 710)) -ForegroundColor Green
     Write-Host "=============================================" -ForegroundColor Green
     Write-Host ""
     Write-Host (Get-AppText 711)

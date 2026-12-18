@@ -45,6 +45,6 @@ if (Test-Path $bootLog) {
 $runtime = Join-Path (Join-Path $env:LOCALAPPDATA "SteamFSE") "SteamFSE_Runtime.log"
 if (Test-Path -LiteralPath $runtime) {
     "`n--- Recent SteamFSE focus recovery ---" | Out-File $out -Append -Encoding utf8
-    Get-Content -LiteralPath $runtime -Tail 400 | Select-String 'FocusRecovery|GameExitFocus|Secondary FSE activation|BootTiming|v0.2.7 PUBLIC' |
+    Get-Content -LiteralPath $runtime -Tail 400 | Select-String 'LauncherStats|FocusRecovery|GameExitFocus|Secondary FSE activation|BootTiming|v0.2.10 PUBLIC' |
         ForEach-Object { $_.Line } | Out-File $out -Append -Encoding utf8
 }

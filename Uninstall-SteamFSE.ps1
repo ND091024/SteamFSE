@@ -23,3 +23,13 @@ if (Test-Path $InstallRoot) {
         Write-Host ((Get-AppText 736) + " $InstallRoot") -ForegroundColor Yellow
     }
 }
+
+if (!(Test-Path -LiteralPath $InstallRoot)) {
+    $ws = New-Object -ComObject WScript.Shell
+    foreach ($file in @('SteamFSE.lnk','SteamFSE (Xbox).lnk')) {
+        $path = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) $file
+        if ((Test-Path -LiteralPath $path) -and $ws.CreateShortcut($path).Arguments -eq ('-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + (Join-Path $InstallRoot 'Tools\Home.ps1') + '"')) {
+            Remove-Item -LiteralPath $path
+        }
+    }
+}

@@ -1,0 +1,59 @@
+name: Verify SteamFSE Setup 0.2.10
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/setup-0.2.10.yml', 'setup/**', 'tests/**', 'AppxManifest.xml', '**.cs', '**.ps1', '**.manifest', '**.cmd']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Compile and run regression checks
+        shell: cmd
+        run: |
+          powershell -NoProfile -Command "$ErrorActionPreference='Stop'; [void][scriptblock]::Create((Get-Content -Raw Install-SteamFSE.ps1)); [xml]$x=Get-Content -Raw AppxManifest.xml; if ($x.Package.Identity.Version -ne '0.2.10.0') {exit 1}" || exit /b 1
+          set "fx=%SystemRoot%\Microsoft.NET\Framework64\v4.0.30319"
+          for %%i in (Launcher BootSplash) do (
+            "%fx%\csc.exe" /nologo /codepage:65001 /target:winexe /win32icon:Assets\SteamFSE.ico /platform:x64 /lib:"%fx%\WPF" /r:System.Xaml.dll /r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll %%i.cs BootstrapVisibility.cs || exit /b 1
+          )
+          powershell -NoProfile -Command "$ErrorActionPreference='Stop'; foreach ($f in 'Home.ps1','Uninstall-SteamFSE.ps1') { [void][scriptblock]::Create((Get-Content -Raw $f)) }; $p=Start-Process .\Launcher.exe -ArgumentList '--check-launcher' -PassThru -Wait; exit $p.ExitCode" || exit /b 1
+          python setup/package.py || exit /b 1
+          python tests/check.py || exit /b 1
+          "%fx%\csc.exe" /nologo /codepage:65001 /target:exe /main:SteamFSE.FocusTests /out:out\FocusTests.exe /platform:x64 /lib:"%fx%\WPF" /r:System.Xaml.dll /r:WindowsBase.dll /r:PresentationCore.dll /r:PresentationFramework.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll out\Simulated.cs tests\FocusTests.cs BootstrapVisibility.cs || exit /b 1
+          out\FocusTests.exe || exit /b 1
+      - uses: actions/upload-artifact@v4
+        if: github.event.before == '51cf85155fdfe977b62ea00f240a44196937fbb9'
+        with:
+          name: setup-0.2.10
+          path: |
+            out/SteamFSE_Setup_v0.2.10.exe
+            out/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 2
+  release:
+    needs: verify
+    runs-on: ubuntu-latest
+    if: github.event.before == '51cf85155fdfe977b62ea00f240a44196937fbb9' && github.event.head_commit.message == 'Release SteamFSE v0.2.10 Setup' && github.repository == 'ND091024/SteamFSE' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: setup-0.2.10
+          path: out
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          (cd out && sha256sum -c SHA256SUMS.txt)
+          gh release create v0.2.10 out/SteamFSE_Setup_v0.2.10.exe out/SHA256SUMS.txt --target "$GITHUB_SHA" --title "SteamFSE v0.2.10" --notes-file RELEASE_NOTES_v0.2.10.md --latest
+          gh release download v0.2.10 -D "$RUNNER_TEMP/check"
+          (cd "$RUNNER_TEMP/check" && sha256sum -c SHA256SUMS.txt)
+          cmp out/SteamFSE_Setup_v0.2.10.exe "$RUNNER_TEMP/check/SteamFSE_Setup_v0.2.10.exe"
